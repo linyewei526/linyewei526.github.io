@@ -24,7 +24,7 @@ author_profile: true
         {% endfor %}
       </p>
       <p>{{ post.summary | escape }}</p>
-      <a class="blog-entry__read" href="{{ post.url | escape }}" aria-label="Read Blog: {{ post.title | escape }}">Read Blog <span aria-hidden="true">↗</span></a>
+      <a class="blog-entry__read" href="{{ post.url | relative_url | escape }}" aria-label="Read Blog: {{ post.title | escape }}">Read Blog <span aria-hidden="true">→</span></a>
     </div>
   </article>
 {% endfor %}

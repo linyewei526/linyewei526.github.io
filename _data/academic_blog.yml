@@ -1,6 +1,6 @@
 - title: "RelayLoop: Relaying the Loop Across GPUs for Speculative Decoding of Looped Transformers"
   authors: [Linye Wei, Yihao Liang, Meng Li]
-  url: https://relayloop.github.io/
+  url: /blog/relayloop/
   image: /images/relayloop-light.webp
   image_dark: /images/relayloop-dark.webp
   width: 1880
