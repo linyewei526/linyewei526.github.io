@@ -53,6 +53,10 @@ h1 span{display:block;background:linear-gradient(104deg,#337efa 29%,#7157e1 72%)
 .dark h1 span{background-image:linear-gradient(104deg,#6facff 29%,#b098ff 72%)}
 .hero p{margin:23px auto 15px;width:min(738px,100%);font-size:clamp(17px,1.6vw,20px);line-height:1.46;letter-spacing:-.018em;color:var(--muted);text-wrap:pretty}
 .hero b{color:var(--ink)}
+.authors{font-size:clamp(14px,4vw,18px);font-weight:500;line-height:1.55;margin-top:18px}
+.affil{color:var(--muted);font-size:clamp(13px,3.55vw,15px);line-height:1.55;margin:3px 0 17px}
+.hero :is(.authors,.affil) span{white-space:nowrap}
+.hero sup{font-size:.68em;line-height:0;margin:0 .14em}
 .lead-link{font-size:15px;line-height:1.6;display:inline-block;letter-spacing:-.01em;text-wrap:balance}
 .lead-link b{color:var(--blue)}
 .lead-link span{font-size:17px;padding-left:4px}

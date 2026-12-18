@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Remask Tokens, Reuse States: Double Drafting with Confidence-Weighted Fusion for Speculative Decoding Acceleration</title>
+  <meta name="author" content="Linye Wei">
+  <meta name="author" content="Puyang Hong">
+  <meta name="author" content="Meng Li">
   <meta name="description" content="Explore R2-D2 with interactive examples of confidence-weighted fusion, complementary cuts and budgeted tree verification on Qwen3-4B.">
   <link rel="canonical" href="https://linyewei526.github.io/blog/r2-d2/">
   <link rel="alternate" hreflang="en" href="https://linyewei526.github.io/blog/r2-d2/">
@@ -38,6 +41,8 @@
   <header class="hero">
     <h1 lang="en"><span>Remask Tokens, Reuse States:</span> Double Drafting with Confidence-Weighted Fusion <br>for Speculative Decoding Acceleration</h1>
     <p>A drafter can pick the wrong token and still have useful information about what comes next. <b>R2-D2</b> keeps its hidden states, remasks a suffix and gives a second drafter a chance to repair it before a single target pass.</p>
+    <div class="authors"><span><a href="https://linyewei526.github.io/" target="_blank" rel="noopener">Linye Wei</a><sup>1</sup></span>, <span>Puyang Hong<sup>2</sup></span>, <span>Meng Li<sup>1</sup></span></div>
+    <div class="affil"><span><sup>1</sup>Peking University</span> &nbsp;·&nbsp; <span><sup>2</sup>Southeast University</span></div>
     <a href="#results" class="lead-link"><b>5.15×</b> greedy · <b>4.39×</b> sampling vs. autoregressive decoding on Qwen3-4B <span aria-hidden="true">↓</span></a>
   </header>
   <figure class="panel wide hero-demo" id="demo">
@@ -209,6 +214,7 @@
   <div class="toolbar"><h3>BibTeX · Project page</h3><button id="copy" class="text-button">Copy</button></div>
   <pre id="bib">@misc{r2d2,
   title = {Remask Tokens, Reuse States: Double Drafting with Confidence-Weighted Fusion for Speculative Decoding Acceleration},
+  author = {Wei, Linye and Hong, Puyang and Li, Meng},
   howpublished = {Project page},
   url = {https://linyewei526.github.io/blog/r2-d2/}
 }</pre>

@@ -1,4 +1,5 @@
 - title: "Remask Tokens, Reuse States: Double Drafting with Confidence-Weighted Fusion for Speculative Decoding Acceleration"
+  authors: [Linye Wei, Puyang Hong, Meng Li]
   url: /blog/r2-d2/
   image: /blog/r2-d2/assets/figures/preview-light.webp
   image_dark: /blog/r2-d2/assets/figures/preview-dark.webp
