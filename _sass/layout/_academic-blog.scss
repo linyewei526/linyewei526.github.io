@@ -1,0 +1,125 @@
+// Keep the profile in the flow so a short list cannot put the footer over it.
+body.academic-blog {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  margin-bottom: 0 !important; // Override the legacy footer script's inline margin.
+}
+
+.academic-blog #main {
+  width: 100%;
+  padding-bottom: 3rem;
+}
+
+.academic-blog .sidebar {
+  position: static;
+  height: auto;
+  overflow: visible;
+  padding-top: 0 !important; // Only the fixed sidebar needs the script's header offset.
+}
+
+.academic-blog .page__footer {
+  margin-top: auto;
+}
+
+@media (min-width: 64.0625em) {
+  .academic-blog .page {
+    padding-right: 2%;
+  }
+}
+
+.page__content .blog-entry {
+  --blog-link: #0066cc;
+  margin-top: 1.25rem;
+  border: 1px solid var(--global-border-color);
+  border-radius: 12px;
+}
+
+.blog-entry a.blog-entry__link {
+  display: grid;
+  grid-template-columns: 35% minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: center;
+  padding: 1.15rem;
+  border-radius: inherit;
+  color: var(--global-text-color);
+  text-decoration: none;
+}
+
+.blog-entry__link h2 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--blog-link);
+  font-size: 1.12rem;
+  line-height: 1.3;
+}
+
+.page__content .blog-entry p {
+  margin: 0.55rem 0 0;
+  line-height: 1.5;
+}
+
+.blog-entry__read {
+  display: inline-block;
+  margin-top: 0.75rem;
+  color: var(--blog-link);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.blog-entry__link:hover .blog-entry__read,
+.blog-entry__link:focus-visible .blog-entry__read {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.blog-entry__preview img {
+  display: block;
+  width: 100%;
+  border-radius: 7px;
+}
+
+.blog-entry__preview .blog-entry__dark,
+html[data-theme="dark"] .blog-entry__preview img:first-child:not(:only-child) {
+  display: none;
+}
+
+html[data-theme="dark"] .blog-entry__preview .blog-entry__dark {
+  display: block;
+}
+
+html[data-theme="dark"] .blog-entry {
+  --blog-link: #91d7f0;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+@media (max-width: 700px) {
+  .academic-blog .sidebar .author__content {
+    padding-right: 8px;
+  }
+
+  .blog-entry a.blog-entry__link {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    padding: 1rem;
+  }
+}
+
+@media (max-width: 370px) {
+  .academic-blog .sidebar .author__content {
+    padding-left: 8px;
+  }
+
+  .academic-blog .sidebar .author__name {
+    font-size: 17px;
+  }
+
+  .academic-blog .sidebar .author__bio {
+    font-size: 14px;
+  }
+
+  .academic-blog .author__urls-wrapper button {
+    padding-inline: 0.5em;
+  }
+}

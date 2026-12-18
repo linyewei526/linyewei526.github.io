@@ -1,0 +1,10 @@
+- title: "RelayLoop: Relaying the Loop Across GPUs for Speculative Decoding of Looped Transformers"
+  authors: [Linye Wei, Yihao Liang, Meng Li]
+  url: https://relayloop.github.io/
+  image: /images/relayloop-light.png
+  image_dark: /images/relayloop-dark.png
+  image_alt: "Two requests on two A100s over 90 ms. RelayLoop verifies 10 blocks, compared with 8 each for DFlash2 and SSD."
+  summary: >-
+    RelayLoop splits a looped transformer’s work across two GPUs.
+    While one GPU verifies the current block, the other drafts the next block
+    and runs its first loop.

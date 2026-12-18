@@ -2,6 +2,35 @@
    MASTHEAD
    ========================================================================== */
 
+// Account for the fixed masthead when returning from another page to a section.
+.page__content [id] {
+  scroll-margin-top: 70px;
+}
+
+@media (max-width: 700px) {
+  #site-nav .visible-links li:not(:first-child) a {
+    margin-inline: 0.5rem;
+  }
+
+  #site-nav .visible-links li:first-child a {
+    margin-right: 0.5rem;
+  }
+
+  #site-nav .masthead__menu-item--lg {
+    padding-right: 0;
+  }
+}
+
+@media (max-width: 350px) {
+  #site-nav .visible-links a {
+    font-size: 14px;
+  }
+
+  #site-nav .visible-links li:not(:first-child) a {
+    margin-inline: 0.3rem;
+  }
+}
+
 .masthead {
   position: fixed;
   background: var(--global-bg-color);
