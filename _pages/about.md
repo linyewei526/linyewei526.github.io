@@ -1,5 +1,6 @@
 ---
 permalink: /
+lightweight: true
 title: "Linye Wei (韦临烨)"
 author_profile: true
 redirect_from: 

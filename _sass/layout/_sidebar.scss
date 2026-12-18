@@ -17,7 +17,7 @@
     margin-top: 1em;
   }
 
-  @media screen and (min-width: $sidebar-screen-min-width) {
+  @include breakpoint($large) {
     height: 100vh;
     overflow-y: auto;               // Add scrollbar if the sidebar is too long
     position: fixed;
@@ -258,6 +258,10 @@
   z-index: -1;
   box-shadow: 0 0 10px rgba(#000, 0.25);
   cursor: default;
+
+  &.is-open {
+    display: block;
+  }
 
   @include breakpoint($large) {
     display: block;

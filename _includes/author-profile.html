@@ -7,7 +7,9 @@
 <div itemscope itemtype="http://schema.org/Person">
 
   <div class="author__avatar">
-    {% if author.avatar contains "://" %}
+    {% if page.lightweight and author.avatar == 'photo_new.jpg' %}
+      <img src="{{ '/images/photo_new-400.webp' | relative_url }}" class="author__avatar" width="400" height="534" alt="{{ author.name | escape }}" fetchpriority="high">
+    {% elsif author.avatar contains "://" %}
     	<img src="{{ author.avatar }}" alt="{{ author.name }}"  fetchpriority="high" />
     {% else %}
     	<img src="{{ author.avatar | prepend: "/images/" | prepend: base_path }}" class="author__avatar" alt="{{ author.name }}"  fetchpriority="high" />

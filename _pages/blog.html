@@ -3,28 +3,28 @@ layout: single
 permalink: /blog/
 title: Academic Blog
 body_class: academic-blog
+lightweight: true
 author_profile: true
 ---
 
 {% for post in site.data.academic_blog %}
   <article class="blog-entry">
-    <a class="blog-entry__link" href="{{ post.url | escape }}" aria-labelledby="blog-title-{{ forloop.index }}">
-      <div class="blog-entry__preview">
-        <img src="{{ post.image | relative_url }}" alt="{{ post.image_alt | escape }}">
-        {% if post.image_dark %}
-          <img src="{{ post.image_dark | relative_url }}" alt="{{ post.image_alt | escape }}" class="blog-entry__dark">
-        {% endif %}
-      </div>
-      <div>
-        <h2 id="blog-title-{{ forloop.index }}">{{ post.title | escape }}</h2>
-        <p class="blog-entry__authors">
-          {% for author in post.authors %}
-            {% if author == site.name %}<strong>{{ author | escape }}</strong>{% else %}{{ author | escape }}{% endif %}{% unless forloop.last %}, {% endunless %}
-          {% endfor %}
-        </p>
-        <p>{{ post.summary | escape }}</p>
-        <span class="blog-entry__read">Read Blog <span aria-hidden="true">↗</span></span>
-      </div>
-    </a>
+    <div class="blog-entry__preview">
+      {% capture preview_attrs %}alt="{{ post.image_alt | escape }}" loading="lazy" decoding="async"{% if post.width and post.height %} width="{{ post.width }}" height="{{ post.height }}"{% endif %}{% endcapture %}
+      <img src="{{ post.image | relative_url }}" {{ preview_attrs }}>
+      {% if post.image_dark %}
+        <img src="{{ post.image_dark | relative_url }}" class="blog-entry__dark" {{ preview_attrs }}>
+      {% endif %}
+    </div>
+    <div>
+      <h2>{{ post.title | escape }}</h2>
+      <p class="blog-entry__authors">
+        {% for author in post.authors %}
+          {% if author == site.name %}<strong>{{ author | escape }}</strong>{% else %}{{ author | escape }}{% endif %}{% unless forloop.last %}, {% endunless %}
+        {% endfor %}
+      </p>
+      <p>{{ post.summary | escape }}</p>
+      <a class="blog-entry__read" href="{{ post.url | escape }}" aria-label="Read Blog: {{ post.title | escape }}">Read Blog <span aria-hidden="true">↗</span></a>
+    </div>
   </article>
 {% endfor %}

@@ -1,0 +1,100 @@
+<script>
+/* Profile and blog pages only need navigation, contact links and the theme switch. */
+(function () {
+  const root = document.documentElement;
+  const nav = document.getElementById('site-nav');
+  const visible = nav.querySelector('.visible-links');
+  const overflow = nav.querySelector('.hidden-links');
+  const menu = nav.querySelector('button');
+  const tail = document.getElementById('theme-toggle');
+  const toggle = tail.querySelector('a');
+  const icon = document.getElementById('theme-icon');
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  const sidebar = document.querySelector('.sidebar');
+  const follow = sidebar.querySelector('.author__urls-wrapper button');
+  const contacts = sidebar.querySelector('.author__urls');
+
+  function theme(dark) {
+    if (dark) root.dataset.theme = 'dark';
+    else delete root.dataset.theme;
+    icon.classList.toggle('fa-moon', dark);
+    icon.classList.toggle('fa-sun', !dark);
+    toggle.setAttribute('aria-pressed', String(dark));
+  }
+
+  theme(root.dataset.theme === 'dark');
+  toggle.addEventListener('click', function () {
+    const dark = root.dataset.theme !== 'dark';
+    theme(dark);
+    try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) {}
+  });
+  toggle.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      toggle.click();
+    }
+  });
+  system.addEventListener('change', function () {
+    let saved;
+    try { saved = localStorage.getItem('theme'); } catch (e) {}
+    if (saved !== 'dark' && saved !== 'light') theme(system.matches);
+  });
+
+  function showMenu(open) {
+    overflow.classList.toggle('hidden', !open);
+    menu.classList.toggle('close', open);
+    menu.setAttribute('aria-expanded', String(open));
+  }
+
+  function showContacts(open) {
+    contacts.classList.toggle('is-open', open);
+    follow.classList.toggle('open', open);
+    follow.setAttribute('aria-expanded', String(open));
+  }
+
+  function layout() {
+    showMenu(false);
+    showContacts(false);
+    while (overflow.firstElementChild) visible.insertBefore(overflow.firstElementChild, tail);
+    const available = nav.clientWidth;
+    const items = Array.from(visible.children);
+    const widths = items.map(item => item.getBoundingClientRect().width);
+    let total = widths.reduce((sum, width) => sum + width, 0);
+    menu.classList.toggle('hidden', total <= available);
+    if (total > available) {
+      const limit = available - menu.offsetWidth - 8;
+      for (let i = items.length - 2; i > 0 && total > limit; --i) {
+        overflow.prepend(items[i]);
+        total -= widths[i];
+      }
+    }
+    const offset = nav.closest('.masthead').offsetHeight + 'px';
+    document.body.style.paddingTop = offset;
+    if (getComputedStyle(sidebar).position === 'fixed') sidebar.style.paddingTop = offset;
+    else sidebar.style.removeProperty('padding-top');
+  }
+
+  menu.addEventListener('click', () => showMenu(overflow.classList.contains('hidden')));
+  follow.addEventListener('click', () => showContacts(!contacts.classList.contains('is-open')));
+  document.addEventListener('click', function (event) {
+    if (!menu.contains(event.target)) showMenu(false);
+    if (!follow.contains(event.target)) showContacts(false);
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') return;
+    if (!overflow.classList.contains('hidden')) menu.focus();
+    if (contacts.classList.contains('is-open')) follow.focus();
+    showMenu(false);
+    showContacts(false);
+  });
+  document.body.style.paddingBottom = '0';
+  layout();
+  let width = window.innerWidth;
+  window.addEventListener('resize', function () {
+    if (window.innerWidth !== width) {
+      width = window.innerWidth;
+      layout();
+    }
+  });
+})();
+</script>

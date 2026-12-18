@@ -1,4 +1,8 @@
+{% if page.lightweight %}
+{% include profile-scripts.html %}
+{% else %}
 <script type="module" src="{{ base_path }}/assets/js/main.min.js"></script>
+{% endif %}
 
 {% include analytics.html %}
 

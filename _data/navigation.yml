@@ -32,9 +32,6 @@ main:
   # - title: "Guide"
   #   url: /markdown/
 
-  - title: "Academic Blog"
-    url: /blog/
-
   - title: "About Me"
     url: "#about-me"
 
@@ -55,6 +52,9 @@ main:
 
   - title: "Competition Awards"
     url: "#competition"
+
+  - title: "Academic Blog"
+    url: /blog/
 
   - title: "CN"
     url: /cn/          # ← 跳转到中文版
