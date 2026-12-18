@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Remask Tokens, Reuse States: Double Drafting with Confidence-Weighted Fusion for Speculative Decoding Acceleration</title>
+  <meta name="description" content="通过交互图解了解 R2-D2 的置信度加权融合、互补切点和验证树，并查看 Qwen3-4B 实测结果。">
+  <link rel="canonical" href="https://linyewei526.github.io/blog/r2-d2/cn/">
+  <link rel="alternate" hreflang="en" href="https://linyewei526.github.io/blog/r2-d2/">
+  <link rel="alternate" hreflang="zh-CN" href="https://linyewei526.github.io/blog/r2-d2/cn/">
+  <meta property="og:title" content="Remask Tokens, Reuse States: Double Drafting with Confidence-Weighted Fusion for Speculative Decoding Acceleration">
+  <meta property="og:image" content="https://linyewei526.github.io/blog/r2-d2/assets/figures/overview.png">
+  <meta property="og:type" content="article">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
+  <link rel="icon" href="../assets/figures/logo.svg">
+  <link rel="stylesheet" href="../assets/css/site.css">
+  <script defer src="../assets/data/results.js"></script>
+  <script defer src="../assets/js/page.js"></script>
+  <script defer src="../assets/js/round.js"></script>
+  <script defer src="../assets/js/cuts.js"></script>
+  <script defer src="../assets/js/tree.js"></script>
+  <script defer src="../assets/js/results.js"></script>
+</head>
+<body id="top">
+<nav aria-label="文章导航">
+  <a class="back" href="../../" lang="en"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Return to blog list</a>
+  <a href="#top" class="brand" aria-label="R2-D2"><img src="../assets/figures/logo.svg" alt="" width="29" height="26"><span>R2-D2</span></a>
+  <div class="sections">
+    <a href="#demo">演示</a><a href="#fusion">融合</a><a href="#cuts">切点</a><a href="#tree">验证树</a><a href="#training">训练</a><a href="#results">结果</a>
+  </div>
+  <a class="cite" href="#citation">BibTeX</a>
+  <a class="lang" href="../" hreflang="en" aria-label="English">EN</a>
+  <button id="theme" type="button" aria-label="切换主题"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></g></svg></button>
+</nav>
+<main>
+<div class="intro">
+  <header class="hero">
+    <h1 lang="en"><span>Remask Tokens, Reuse States:</span> Double Drafting with Confidence-Weighted Fusion <br>for Speculative Decoding Acceleration</h1>
+    <p>草稿选错了一个词，隐藏状态里仍可能留着有用的线索。<b>R2-D2</b> 保留这些状态，重新遮蔽后缀，交给第二个起草器修正。最后，目标模型只需做一次验证前向。</p>
+    <a href="#results" class="lead-link">Qwen3-4B 相对自回归解码的九库平均加速比　贪心 <b>5.15×</b> · 采样 <b>4.39×</b> <span aria-hidden="true">↓</span></a>
+  </header>
+  <figure class="panel wide hero-demo" id="demo">
+    <div class="toolbar">
+      <h3>从 8 开始倒数</h3>
+      <div class="transport">
+        <button type="button" class="icon" id="prev" aria-label="上一步">‹</button><button type="button" id="play" class="play">▶ 播放一轮</button><button type="button" class="icon" id="next" aria-label="下一步">›</button>
+      </div>
+    </div>
+    <div id="round-art"></div>
+    <div class="steps" id="steps" role="group" aria-label="起草步骤"></div>
+    <div id="round-caption" aria-live="polite"></div>
+  </figure>
+  <p class="legend wide">示例采用 8 个草稿 token 和 1 条修复分支，使用贪心解码。实测模型起草 16 个 token，并行生成 4 条修复分支。</p>
+</div>
+<section class="wrap" id="overview">
+  <div class="copy">
+    <h2>一个错误，为什么会浪费整段后缀？</h2>
+    <p>在倒数示例中，第一次起草漏掉了 5。目标模型可以接收 <strong>8、7、6</strong>，再补上 5。后面的草稿即使看起来很像正确答案，也接在了错误的前缀上，这一轮只能推进 4 个 token。</p>
+    <p>如果在验证前让起草器再看一次呢？第二次起草补回 5，后面的数字也一并回到正确位置。8 个候选全部通过，目标模型再补出 0，同一轮验证便能推进 <strong>9 个 token</strong>。</p>
+    <p>困难在于，此时还不知道真正的错误在哪里。我们先用五层 <a href="#ref-dspark">DSpark</a> 起草器生成完整草稿，估计几个值得重新起草的位置，再用一个独立的三层起草器把这些分支合批处理。第一份草稿始终保留。</p>
+  </div>
+  <div class="pipeline">
+    <div class="pipe first"><b>首次起草</b><span>16 个候选与隐藏状态</span></div>
+    <div class="pipe second"><b>4 种遮蔽方式</b><span>一次合批前向</span></div>
+    <div class="pipe"><b>前缀树</b><span>原草稿与四条修复分支</span></div>
+    <div class="pipe last"><b>目标模型</b><span>一次前向验证</span></div>
+  </div>
+</section>
+<section class="wrap" id="fusion">
+  <div class="copy">
+    <p class="kicker">置信度加权融合</p>
+    <h2>遮蔽 token 后，还能留下什么？</h2>
+    <p>第一轮起草在每个位置留下两类信息。隐藏状态 <i>H₁</i> 包含整块的特征，Markov 头则根据前一个 token 修正词表分数。我们记录修正后实际选中 token 的概率 <i>pᵢ</i>。</p>
+    <p>选定切点 <i>b</i> 后，保留它之前的 token，从 <i>b</i> 开始全部改成 MASK。用共享嵌入表得到条件序列 <i>C</i>。固定前缀直接使用 token 嵌入，后缀则按位置分别混合。</p>
+    <div class="equations" lang="en"><span>Z<sub>0,i</sub> =</span><div><div><b>C<sub>i</sub></b><small>i &lt; b</small></div><div><b><em class="blue">p<sub>i</sub> H<sub>1,i</sub></em> + <em class="violet">(1 − p<sub>i</sub>) P(RMSNorm(C<sub>i</sub>))</em></b><small>i ≥ b</small></div></div></div>
+  </div>
+  <figure class="panel">
+    <div class="toolbar"><h3>看清一个位置的融合</h3><button class="text-button" id="reset-mix">重置</button></div>
+    <div id="mix-cells" class="eight"></div>
+    <div id="mix-rail"></div>
+    <div class="slider-row"><label for="mix-p" id="mix-label">候选概率</label><input type="range" id="mix-p" min="0" max="100"><output for="mix-p" id="mix-p-value"></output></div>
+    <figcaption id="mix-caption" aria-live="polite"></figcaption>
+  </figure>
+  <div class="copy">
+    <p>试试位置 3。第一轮在这里提出了 4，概率为 0.27，因此隐藏状态系数为 0.27，投影后的 MASK 系数为 0.73。位置 4 同样被遮蔽，却能保留更多原始状态。投影矩阵 <i>P</i> 学习调整 MASK 表示的尺度和方向，系数本身不能决定两路向量的实际范数。</p>
+    <details><summary>三层 Second Drafter 内部怎样处理？</summary>
+    <p>两侧都能读取已有的目标模型历史上下文和整个固定前缀。只有修复区的查询可以读取修复区。这种非对称注意力让固定区保持独立，同时允许后缀各位置相互交流。</p>
+    <p>三层主干一次处理整块，Final RMSNorm 的输出直接送入共享 LM Head。Markov 解码从最后一个保留的 token 开始，切点为 0 时使用锚点。每个新 token 都为下一步提供条件，无需重复运行三层主干。</p>
+    </details>
+  </div>
+</section>
+<section class="wrap" id="cuts">
+  <div class="copy">
+    <p class="kicker">选择重起草位置</p>
+    <h2>四个切点，覆盖尚未揭晓的错误</h2>
+    <p>如果有两个位置同样不确定，较早的位置更值得关注。它一旦出错，后一个位置也无法被接收。沿用 <a href="#ref-loop">D-Loop</a> 的思路，我们将到达某个位置的概率与该位置的不确定性相乘，估计它成为首错的可能性。</p>
+    <p class="math">s<sub>i</sub> = (1 − p<sub>i</sub>) ∏<sub>j &lt; i</sub> p<sub>j</sub></p>
+    <p>最高的四个分数有时挤在一起。R2-D2 先锁定位置 0–7 中得分最高的两个切点，再从全块联合选出另外两个，与前两点形成互补。</p>
+  </div>
+  <figure class="panel">
+    <div class="toolbar"><h3>四个切点如何选</h3><div class="segments" id="cut-mode"><button>D-Loop K=4</button><button aria-pressed="true">R2-D2</button></div></div>
+    <div class="key" id="cut-key"></div>
+    <div id="cut-grid"></div>
+    <div class="slider-row"><label for="cut-p" id="cut-label"></label><input id="cut-p" type="range" min="1" max="100"><output id="cut-value" for="cut-p"></output></div>
+    <div class="cut-facts"><div id="cut-facts"></div><button class="text-button" id="reset-cuts">重置</button></div>
+    <figcaption>点选一列，拖动滑块调整概率。两种策略共用同一组 16 个示例概率。全文位置编号从 0 开始。</figcaption>
+  </figure>
+  <div class="copy">
+    <h3>从可能的首错推到有用的切点</h3>
+    <p>重起草可以提前开始。训练时若首错在位置 7，切点 1 到 7 等可能。因此位置 7 的首错分数若为 0.35，就给这七个切点各贡献 0.05。对所有可能的首错做同样的分摊，位置 0 的质量只留给自身，最后归一化。图中紫色柱表示得到的切点权重。</p>
+    <details><summary>剩余的 91 对候选怎样比较？</summary>
+      <p>我们用两个切点之间的 First 概率连乘近似两种条件前缀的相似性。跨过概率为 0.99 和 0.98 的两处，相似度为 0.9702。如果把 0.98 换成 0.40，相似度就降到 0.396。这里没有使用目标模型的验证结果。</p>
+      <div class="math">K(a,b) = ∏<sub>min(a,b) ≤ j &lt; max(a,b)</sub> p<sub>j</sub></div>
+      <p>记归一化后的权重为 <i>w</i>，令 <i>m = K w</i>。从剩余 14 个位置任选两点，补全四点集合 <i>S</i>。最大化 <i>m<sub>S</sub>ᵀ K<sub>SS</sub>⁻¹ m<sub>S</sub></i>，即在该协方差模型下，四点对加权平均的不确定性削减量。高度重复的切点贡献较小。得分并列时，优先选择首错分数总和较高的集合。</p>
+    </details>
+  </div>
+</section>
+<section class="wrap" id="tree">
+  <div class="copy">
+    <p class="kicker">分配验证预算</p>
+    <h2>哪些前缀值得交给目标模型？</h2>
+    <p>第一份草稿和四条修复分支经常给出相同的结果。只要前缀完全相同，目标模型就只需计算一次。即使发生了第一次分叉，部分分支仍能继续共享节点。但不同前缀即使末尾 token 一样，也不能合并。</p>
+    <p>我们为锚点和 16 个原始 token 保留 17 行。每条修复分支从切点开始最多提出 10 个新位置。选用 24 行或 32 行验证时，剩余空间分别可以容纳 <b>7 或 15</b> 个去重后的修复节点。</p>
+  </div>
+  <figure class="panel" id="tree-panel">
+    <div class="toolbar"><h3>五条路径，一棵树</h3><div class="segments" id="tree-mode"><button>分支</button><button>合并</button><button>24</button><button>32</button><button aria-pressed="true">自动</button></div></div>
+    <div class="key" id="tree-key"></div>
+    <div class="tree-scroll"><div id="tree-art"></div></div>
+    <div class="slider-row"><label for="path-p">后缀置信度</label><input id="path-p" type="range" min="40" max="99" value="95"><output id="path-p-value" for="path-p">0.95</output></div>
+    <div id="tree-count"></div>
+    <div id="node-info"></div>
+    <figcaption>这里使用独立的示例分支和模拟概率。点选节点查看整段前缀。调低无分歧位置的示例置信度，观察自动预算何时从 32 行降到 24 行。也可点击数字强制指定预算。</figcaption>
+  </figure>
+  <div class="copy">
+    <h3>看抵达节点的整条路径</h3>
+    <p>一个 token 的概率即使高达 0.95，如果它的前缀概率只有 0.10，这个视角下整条路径的得分也只有 0.095。另一个 token 的概率为 0.60，前缀概率为 0.80，整条路径就能得到 0.48。后者更可能被用到。</p>
+    <p>每份草稿都为候选路径提供一个视角。我们先<b>在每个视角内部沿路径连乘</b>，再对五个乘积求平均。按得分选取预算内的额外前缀，每个入选节点的祖先都在树中。目标模型用树形注意力掩码，在一次前向中验证所有保留路径。</p>
+    <details><summary>五个视角怎样决定用 24 行还是 32 行？</summary>
+      <p>一个视角要给某条边打分，前一个 token 必须相同。修复视角还要覆盖这一位置，且切点之前的内容必须与候选路径一致。缺失值用该边上可用视角的均值填充。复用局部 Markov 分数不会合并不同的目标模型上下文。</p>
+      <p>每个视角先把新增八个节点的前缀得分相加，再扣除小树预计推进量的 1.5%，作为扩容的决策门槛。若五个视角中最大的可能收益超过最大的可能损失，就选 32 行，否则选 24 行。</p>
+      <div id="budget-votes"></div>
+    </details>
+    <details><summary>温度为 1 时怎样验收？</summary>
+      <p>贪心验证时，每个前缀沿目标模型最高分的 token 前进。温度为 1 时，两轮起草都采样，修复分支读取第一轮实际采出的前缀。每个共享节点只产生一个合法后继，避免相同历史得到不同的验证结果。</p>
+      <p>原草稿路径沿用 DSpark 的<a href="#ref-sampling">概率比验收</a>，拒绝时从剩余分布抽样。修复分支独有的前缀直接从目标分布抽样。所有提交的分支都对照同一份后继表，采纳最长连续匹配及目标模型的下一个 token。</p>
+    </details>
+  </div>
+</section>
+<section class="wrap" id="training">
+  <div class="copy">
+    <p class="kicker">训练</p>
+    <h2>让模型学会提前重起草</h2>
+    <p>训练时，我们能找出冻结的首次起草器与参考序列第一次不一致的位置 <i>k</i>。当 <i>k = 0</i> 时只能从 0 开始，其他情况从 1 到 <i>k</i> 均匀抽取切点 <i>b</i>。模型有机会先复现切点与首错之间的正确 token，再修正后面的错误。</p>
+  </div>
+  <figure class="panel">
+    <div class="toolbar"><h3>损失从哪里开始？</h3><button class="text-button" id="draw-cut">重新抽取切点</button></div>
+    <div id="weights"></div>
+    <div class="slider-row"><label for="train-k">真实首错 k</label><input id="train-k" type="range" min="0" max="15" value="7"><output id="train-k-value" for="train-k">7</output></div>
+    <figcaption id="train-note"></figcaption>
+  </figure>
+  <div class="copy">
+    <p>第二个起草器从第一个起草器的第 1、3、5 层和最终归一化层初始化，MASK 投影从单位矩阵开始。训练只监督修复后缀，沿用 DSpark 的 token 交叉熵和概率分布 L1 损失，从采样切点开始指数衰减。</p>
+    <div class="math">ℓ<sub>i</sub> = 0.1 CE<sub>i</sub> + 0.9 ‖q<sub>i</sub> − p<sub>target,i</sub>‖₁ <br>w<sub>i</sub> = exp(−(i − b) / 4), &nbsp; i ≥ b</div>
+    <p>按上述权重对各位置的损失取加权平均。真实首错位置没有额外加权。推理时，起草器只能使用自己的预测和已有上下文。</p>
+  </div>
+</section>
+<section class="wrap" id="results">
+  <div class="copy">
+    <p class="kicker">实验结果 · Qwen3-4B</p>
+    <h2>多做一次起草，最终快了多少？</h2>
+    <p>九库贪心解码中，平均每轮耗时从 <b>11.44 增至 11.96 ms</b>，推进量从 <b>6.94 增至 8.05 个 token</b>。温度为 1 时，四条修复分支全部验证能多推进一点，但使用预算策略平均每轮少花约 1.21 ms。</p>
+  </div>
+  <figure class="panel">
+    <div class="toolbar"><h3>推进 64 个 token</h3><div class="segments temps"><button>贪心</button><button>T = 1</button></div></div>
+    <div id="race"></div>
+    <div class="toolbar"><button class="play" id="replay">▶ 播放对比</button><div class="key" id="race-key"></div></div>
+    <figcaption>每格表示一个平均轮次。示意时长按 64 × 服务端平均轮耗时 ÷ 平均 TPF 折算，末轮可为小数。下方加速比来自客户端流式实测。</figcaption>
+  </figure>
+  <figure class="panel" id="result-panel">
+    <div class="toolbar"><h3>分数据集结果</h3><div class="segments temps"><button>贪心</button><button>T = 1</button></div></div>
+    <div class="toolbar subbar"><div class="segments" id="metric"><button>加速比</button><button>TPF</button><button>TPOT</button><button>轮耗时</button></div>
+      <label class="check"><input type="checkbox" id="alpaca" checked>含 Alpaca</label></div>
+    <div class="stats" id="stats"></div>
+    <div class="key" id="chart-key"></div>
+    <div id="chart"></div>
+    <div id="result-note" aria-live="polite"></div>
+    <figcaption>选中数据集以比较各方案。每个视图中所有条形使用相同标尺。两项耗时指标均越低越好。</figcaption>
+    <details id="raw"><summary>完整实测数值与 D-Loop 文献参考</summary>
+    <div id="data-table" tabindex="0" role="region" aria-label="实验数据表"></div>
+    <p><a href="#ref-loop">D-Loop</a> 的接受长度来自论文表 3，实验设置独立，未包含 Arena-Hard。斜杠表示没有可比数据。<b>R2-D2 + D-Loop 切点</b> 是我们独立实测的对照，使用本项目两个起草器，在全块取首错得分最高的四点，验证全部五条路径。</p></details>
+    <a class="download" href="../assets/data/results.csv" download="R2-D2-Qwen3-4B.csv">下载实测结果 (CSV) ↓</a>
+  </figure>
+  <div class="copy">
+    <h3>测评口径</h3>
+    <p>每次评测在单张 NVIDIA A100 80 GB 上运行，目标模型为 Qwen3-4B，采用 BF16、FlashInfer，并发为 1。第一次起草使用训练 5 轮的权重，第二次使用第 18,380 步的权重。默认展示原八库和后续补测的 52,002 条 Alpaca 指令。</p>
+    <p>TPF 表示每次验证前向推进的输出 token 数。TPOT 用客户端收到首个 token 至流结束的耗时除以后续 token 数。两项都在库内按请求等权。服务端轮耗时则用完整解码区间总时长除以有效解码批次数，三者的分母不同。</p>
+    <p>加速比等于同库、同温度下自回归解码的 TPOT 除以相应方案的 TPOT，再对各库比值等权平均。此处仅衡量解码效率。</p>
+  </div>
+</section>
+<section class="wrap" id="citation"><div class="copy">
+  <h2>参考文献</h2>
+  <ol class="refs">
+    <li id="ref-sampling"><a href="https://arxiv.org/abs/2211.17192">Fast Inference from Transformers via Speculative Decoding</a></li>
+    <li id="ref-dspark"><a href="https://arxiv.org/abs/2607.05147">DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation</a></li>
+    <li id="ref-loop"><a href="https://arxiv.org/abs/2610.06011">D-Loop: Looped Diffusion Drafting for Speculative Decoding</a></li>
+    <li><a href="https://arxiv.org/abs/2604.12989">Accelerating Speculative Decoding with Block Diffusion Draft Trees</a></li>
+  </ol>
+  <div class="toolbar"><h3>BibTeX · 项目网页</h3><button id="copy" class="text-button">复制</button></div>
+  <pre id="bib">@misc{r2d2,
+  title = {Remask Tokens, Reuse States: Double Drafting with Confidence-Weighted Fusion for Speculative Decoding Acceleration},
+  howpublished = {Project page},
+  url = {https://linyewei526.github.io/blog/r2-d2/}
+}</pre>
+</div></section>
+</main>
+<footer class="wide"><a href="../../">← Academic Blog</a><a href="#top">回到顶部 ↑</a></footer>
+</body>
+</html>

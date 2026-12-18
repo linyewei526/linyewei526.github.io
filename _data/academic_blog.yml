@@ -1,3 +1,14 @@
+- title: "Remask Tokens, Reuse States: Double Drafting with Confidence-Weighted Fusion for Speculative Decoding Acceleration"
+  url: /blog/r2-d2/
+  image: /blog/r2-d2/assets/figures/preview-light.webp
+  image_dark: /blog/r2-d2/assets/figures/preview-dark.webp
+  width: 1128
+  height: 625
+  image_alt: "R2-D2 restores a missing 5 in a countdown by remasking the suffix and reusing first-pass hidden states."
+  summary: >-
+    R2-D2 gives a draft a second chance before verification.
+    It combines masked token embeddings with first-pass hidden states
+    and verifies the original draft and its repairs in a single tree.
 - title: "RelayLoop: Relaying the Loop Across GPUs for Speculative Decoding of Looped Transformers"
   authors: [Linye Wei, Yihao Liang, Meng Li]
   url: /blog/relayloop/

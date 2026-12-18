@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Remask Tokens, Reuse States: Double Drafting with Confidence-Weighted Fusion for Speculative Decoding Acceleration</title>
+  <meta name="description" content="Explore R2-D2 with interactive examples of confidence-weighted fusion, complementary cuts and budgeted tree verification on Qwen3-4B.">
+  <link rel="canonical" href="https://linyewei526.github.io/blog/r2-d2/">
+  <link rel="alternate" hreflang="en" href="https://linyewei526.github.io/blog/r2-d2/">
+  <link rel="alternate" hreflang="zh-CN" href="https://linyewei526.github.io/blog/r2-d2/cn/">
+  <meta property="og:title" content="Remask Tokens, Reuse States: Double Drafting with Confidence-Weighted Fusion for Speculative Decoding Acceleration">
+  <meta property="og:image" content="https://linyewei526.github.io/blog/r2-d2/assets/figures/overview.png">
+  <meta property="og:type" content="article">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
+  <link rel="icon" href="assets/figures/logo.svg">
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script defer src="assets/data/results.js"></script>
+  <script defer src="assets/js/page.js"></script>
+  <script defer src="assets/js/round.js"></script>
+  <script defer src="assets/js/cuts.js"></script>
+  <script defer src="assets/js/tree.js"></script>
+  <script defer src="assets/js/results.js"></script>
+</head>
+<body id="top">
+<nav aria-label="Article navigation">
+  <a class="back" href="../" lang="en"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Return to blog list</a>
+  <a href="#top" class="brand" aria-label="R2-D2"><img src="assets/figures/logo.svg" alt="" width="29" height="26"><span>R2-D2</span></a>
+  <div class="sections">
+    <a href="#demo">Demo</a><a href="#fusion">Fusion</a><a href="#cuts">Cuts</a><a href="#tree">Tree</a><a href="#training">Training</a><a href="#results">Results</a>
+  </div>
+  <a class="cite" href="#citation">BibTeX</a>
+  <a class="lang" href="cn/" hreflang="zh-CN" aria-label="中文版">CN</a>
+  <button id="theme" type="button" aria-label="Toggle theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></g></svg></button>
+</nav>
+<main>
+<div class="intro">
+  <header class="hero">
+    <h1 lang="en"><span>Remask Tokens, Reuse States:</span> Double Drafting with Confidence-Weighted Fusion <br>for Speculative Decoding Acceleration</h1>
+    <p>A drafter can pick the wrong token and still have useful information about what comes next. <b>R2-D2</b> keeps its hidden states, remasks a suffix and gives a second drafter a chance to repair it before a single target pass.</p>
+    <a href="#results" class="lead-link"><b>5.15×</b> greedy · <b>4.39×</b> sampling vs. autoregressive decoding on Qwen3-4B <span aria-hidden="true">↓</span></a>
+  </header>
+  <figure class="panel wide hero-demo" id="demo">
+    <div class="toolbar">
+      <h3>Count down from 8</h3>
+      <div class="transport">
+        <button type="button" class="icon" id="prev" aria-label="Previous step">‹</button><button type="button" id="play" class="play">▶ Play round</button><button type="button" class="icon" id="next" aria-label="Next step">›</button>
+      </div>
+    </div>
+    <div id="round-art"></div>
+    <div class="steps" id="steps" role="group" aria-label="Round steps"></div>
+    <div id="round-caption" aria-live="polite"></div>
+  </figure>
+  <p class="legend wide">Illustrative greedy round with eight draft tokens and one repair. The evaluated model proposes 16 tokens and makes four repairs in parallel.</p>
+</div>
+<section class="wrap" id="overview">
+  <div class="copy">
+    <h2>One mistake can waste a whole suffix</h2>
+    <p>In the countdown, the first draft skips 5. The target can accept <strong>8, 7, 6</strong> and supply 5, but the rest of this draft follows the wrong prefix. The next round begins after just four output tokens.</p>
+    <p>What if the drafter could revise the sequence before verification? The second pass restores 5 and shifts the countdown back into place. With all eight proposals accepted, the target supplies 0 as the bonus token. One verification round now advances <strong>nine tokens</strong>.</p>
+    <p>The catch is that the true error is still unknown. We start with a five-layer <a href="#ref-dspark">DSpark</a> drafter, estimate several places to restart, and run a separate three-layer drafter on those alternatives as a batch. We keep the original draft as a fallback.</p>
+  </div>
+  <div class="pipeline">
+    <div class="pipe first"><b>First draft</b><span>16 tokens + states</span></div>
+    <div class="pipe second"><b>4 repair masks</b><span>One batched pass</span></div>
+    <div class="pipe"><b>Prefix tree</b><span>First + four repairs</span></div>
+    <div class="pipe last"><b>Target</b><span>One verification pass</span></div>
+  </div>
+</section>
+<section class="wrap" id="fusion">
+  <div class="copy">
+    <p class="kicker">Confidence-weighted fusion</p>
+    <h2>What survives the mask?</h2>
+    <p>The first drafter produces two useful signals at each position. Its hidden state <i>H₁</i> encodes features of the block. Its Markov head adjusts the vocabulary scores using the preceding token. We record the probability <i>pᵢ</i> assigned to the token actually proposed after this adjustment.</p>
+    <p>At a cut <i>b</i>, we keep the tokens before it and replace every token starting at <i>b</i> with MASK. This gives a sequence of embeddings <i>C</i>. The fixed prefix goes in directly. In the suffix, each position has its own mixing weight.</p>
+    <div class="equations" lang="en"><span>Z<sub>0,i</sub> =</span><div><div><b>C<sub>i</sub></b><small>i &lt; b</small></div><div><b><em class="blue">p<sub>i</sub> H<sub>1,i</sub></em> + <em class="violet">(1 − p<sub>i</sub>) P(RMSNorm(C<sub>i</sub>))</em></b><small>i ≥ b</small></div></div></div>
+  </div>
+  <figure class="panel">
+    <div class="toolbar"><h3>Inside one repair</h3><button class="text-button" id="reset-mix">Reset</button></div>
+    <div id="mix-cells" class="eight"></div>
+    <div id="mix-rail"></div>
+    <div class="slider-row"><label for="mix-p" id="mix-label">Token probability</label><input type="range" id="mix-p" min="0" max="100"><output for="mix-p" id="mix-p-value"></output></div>
+    <figcaption id="mix-caption" aria-live="polite"></figcaption>
+  </figure>
+  <div class="copy">
+    <p>Try position 3, where the first draft proposes 4. At <i>p</i> = 0.27, the hidden state gets a coefficient of 0.27 and the projected mask gets 0.73. At position 4, the input is also masked, but we retain much more of its first state. A learned projection <i>P</i> changes the direction and scale of the mask representation. The coefficients alone do not determine the two vector norms.</p>
+    <details><summary>Inside the three-layer second drafter</summary>
+    <p>Both regions attend to previously available target context and to the entire fixed prefix. Only suffix queries can read the repair region. This asymmetric attention keeps the fixed side independent of the masked side while allowing repair positions to exchange information.</p>
+    <p>The three layers process the block in parallel. Their final RMSNorm output feeds the shared LM head directly. Markov decoding starts from the last retained token, or the anchor at cut zero. Each newly proposed token conditions the next step without rerunning the transformer.</p>
+    </details>
+  </div>
+</section>
+<section class="wrap" id="cuts">
+  <div class="copy">
+    <p class="kicker">Choosing where to restart</p>
+    <h2>Four chances to cover an unknown error</h2>
+    <p>If two tokens are equally uncertain, the earlier one deserves more attention. An error there would block both. Following <a href="#ref-loop">D-Loop</a>, we multiply the estimated chance of reaching a position by the uncertainty at it.</p>
+    <p class="math">s<sub>i</sub> = (1 − p<sub>i</sub>) ∏<sub>j &lt; i</sub> p<sub>j</sub></p>
+    <p>The four largest scores can cluster together. R2-D2 locks in the two highest scores among positions 0–7. It then searches the entire block for two more cuts that complement the first pair.</p>
+  </div>
+  <figure class="panel">
+    <div class="toolbar"><h3>Choose four cuts</h3><div class="segments" id="cut-mode"><button>D-Loop K=4</button><button aria-pressed="true">R2-D2</button></div></div>
+    <div class="key" id="cut-key"></div>
+    <div id="cut-grid"></div>
+    <div class="slider-row"><label for="cut-p" id="cut-label"></label><input id="cut-p" type="range" min="1" max="100"><output id="cut-value" for="cut-p"></output></div>
+    <div class="cut-facts"><div id="cut-facts"></div><button class="text-button" id="reset-cuts">Reset</button></div>
+    <figcaption>Select a column, then adjust its probability. Both policies use the same 16 illustrative values. Positions are zero-based throughout.</figcaption>
+  </figure>
+  <div class="copy">
+    <h3>From likely errors to useful cuts</h3>
+    <p>A repair can start before the mistake. In training, if the first error is at position 7, each cut from 1 through 7 is equally likely. So a score of 0.35 at 7 contributes 0.05 to each of those cuts. We repeat this for every possible first error, assign position 0 its own mass, and normalize. The purple bars show the resulting weights.</p>
+    <details><summary>How we compare the remaining 91 pairs</summary>
+      <p>We use the product of First probabilities between two cuts as a proxy for similarity. Crossing two positions with probabilities 0.99 and 0.98 gives 0.9702. Replace 0.98 with 0.40 and it drops to 0.396. No target verdict enters the calculation.</p>
+      <div class="math">K(a,b) = ∏<sub>min(a,b) ≤ j &lt; max(a,b)</sub> p<sub>j</sub></div>
+      <p>Let <i>w</i> be the normalized training-derived weights and <i>m = K w</i>. Each pair of the remaining 14 positions completes a set <i>S</i> of four. We maximize <i>m<sub>S</sub>ᵀ K<sub>SS</sub>⁻¹ m<sub>S</sub></i>, the reduction in uncertainty about the weighted average under this covariance model. A redundant cut adds little. Ties favor a larger sum of first-error scores.</p>
+    </details>
+  </div>
+</section>
+<section class="wrap" id="tree">
+  <div class="copy">
+    <p class="kicker">Budgeted verification</p>
+    <h2>Which prefixes earn a place in the tree?</h2>
+    <p>The original draft and the four repairs often agree. When two paths spell exactly the same prefix, the target needs to process that prefix only once. Even after the first fork, a subset of the branches can still share nodes. Paths that diverged earlier cannot merge just because their last token matches.</p>
+    <p>We reserve 17 rows for the anchor and all 16 original tokens. Each repair can contribute up to ten new positions from its cut. That leaves room for <b>7 or 15</b> distinct repair nodes, depending on whether we use a 24- or 32-row verification pass.</p>
+  </div>
+  <figure class="panel" id="tree-panel">
+    <div class="toolbar"><h3>One tree, five paths</h3><div class="segments" id="tree-mode"><button>Paths</button><button>Merge</button><button>24</button><button>32</button><button aria-pressed="true">Auto</button></div></div>
+    <div class="key" id="tree-key"></div>
+    <div class="tree-scroll"><div id="tree-art"></div></div>
+    <div class="slider-row"><label for="path-p">Suffix confidence</label><input id="path-p" type="range" min="40" max="99" value="95"><output id="path-p-value" for="path-p">0.95</output></div>
+    <div id="tree-count"></div>
+    <div id="node-info"></div>
+    <figcaption>A separate example with synthetic paths and probabilities. Select a node to inspect its prefix. Lower confidence on uncontested transitions to see when Auto drops from 32 to 24 rows. The numbered controls force a budget.</figcaption>
+  </figure>
+  <div class="copy">
+    <h3>Score the route to a token</h3>
+    <p>A token with probability 0.95 after a prefix of probability 0.10 has a path score of only 0.095 under that view. A less confident token at 0.60 following a prefix at 0.80 scores 0.48. The second path has the better chance of being useful.</p>
+    <p>Each of the five drafts provides a view of a candidate path. We multiply probabilities <b>along the path within each view</b>, then average the five products. We keep the highest scoring additional prefixes that fit. Every retained node has its ancestors, so the target can use a tree attention mask to verify all retained paths at once.</p>
+    <details><summary>From five views to a 24- or 32-row pass</summary>
+      <p>A view can score an edge when it has the same immediate predecessor token. A repair view must also cover that position and agree with the path up to its own cut. Missing scores use the mean across compatible views for that edge. Sharing a local Markov score never merges two target contexts.</p>
+      <p>For each view we sum the prefix scores of the eight extra nodes and subtract 1.5% of the predicted progress of the smaller tree. This is a decision threshold. We choose 32 rows if the largest possible gain exceeds the magnitude of the largest possible loss. Otherwise we keep 24.</p>
+      <div id="budget-votes"></div>
+    </details>
+    <details><summary>What changes at temperature 1?</summary>
+      <p>Greedy verification follows the target’s highest-scoring token at each prefix. At temperature 1, both drafters sample. Each repair uses the first draft’s actual sampled prefix. We assign one legal successor to each shared node so two branches cannot draw different outcomes for the same history.</p>
+      <p>Along the original path we retain DSpark’s <a href="#ref-sampling">probability-ratio test</a> and its residual draw on rejection. At repair-only prefixes we sample from the target. Every submitted branch is compared with the same successor table. We take the longest continuous match and the target’s next token.</p>
+    </details>
+  </div>
+</section>
+<section class="wrap" id="training">
+  <div class="copy">
+    <p class="kicker">Training</p>
+    <h2>Learning to restart a little early</h2>
+    <p>During training, we can locate the first disagreement <i>k</i> between the frozen first drafter and the reference. When <i>k = 0</i>, the only cut is zero. Otherwise we draw <i>b</i> uniformly from 1 through <i>k</i>. This gives the model practice reproducing correct tokens between the cut and the error before repairing what follows.</p>
+  </div>
+  <figure class="panel">
+    <div class="toolbar"><h3>Where the loss starts</h3><button class="text-button" id="draw-cut">Draw another cut</button></div>
+    <div id="weights"></div>
+    <div class="slider-row"><label for="train-k">First error k</label><input id="train-k" type="range" min="0" max="15" value="7"><output id="train-k-value" for="train-k">7</output></div>
+    <figcaption id="train-note"></figcaption>
+  </figure>
+  <div class="copy">
+    <p>We initialize the second drafter from layers 1, 3 and 5 of the first drafter and copy its final normalization. The mask projection starts as the identity. The model learns on the repair suffix only, with the same mix of token cross-entropy and distribution L1 as DSpark. The exponential decay starts at the chosen cut.</p>
+    <div class="math">ℓ<sub>i</sub> = 0.1 CE<sub>i</sub> + 0.9 ‖q<sub>i</sub> − p<sub>target,i</sub>‖₁ <br>w<sub>i</sub> = exp(−(i − b) / 4), &nbsp; i ≥ b</div>
+    <p>We average the per-token losses using these weights. The true first error carries no additional multiplier. At inference the drafter sees only its own predictions and previously available context.</p>
+  </div>
+</section>
+<section class="wrap" id="results">
+  <div class="copy">
+    <p class="kicker">Results · Qwen3-4B</p>
+    <h2>Does the second pass pay for itself?</h2>
+    <p>With greedy decoding, the extra pass takes the average round from <b>11.44 to 11.96 ms</b> while progress rises from <b>6.94 to 8.05 tokens</b>. At temperature 1, the full four-repair tree advances slightly farther than the budgeted version, yet the budgeted version finishes each round about 1.21 ms sooner.</p>
+  </div>
+  <figure class="panel">
+    <div class="toolbar"><h3>Time to advance 64 tokens</h3><div class="segments temps"><button>Greedy</button><button>T = 1</button></div></div>
+    <div id="race"></div>
+    <div class="toolbar"><button class="play" id="replay">▶ Run comparison</button><div class="key" id="race-key"></div></div>
+    <figcaption>Each block is one average round. This illustration uses 64 × mean server round time ÷ mean TPF, with a fractional last round. The client speedups below come from separate streaming measurements.</figcaption>
+  </figure>
+  <figure class="panel" id="result-panel">
+    <div class="toolbar"><h3>Benchmark results</h3><div class="segments temps"><button>Greedy</button><button>T = 1</button></div></div>
+    <div class="toolbar subbar"><div class="segments" id="metric"><button>Speedup</button><button>TPF</button><button>TPOT</button><button>Round</button></div>
+      <label class="check"><input type="checkbox" id="alpaca" checked>Include Alpaca</label></div>
+    <div class="stats" id="stats"></div>
+    <div class="key" id="chart-key"></div>
+    <div id="chart"></div>
+    <div id="result-note" aria-live="polite"></div>
+    <figcaption>Select a benchmark to compare all methods. The bars use the same scale in each view. Lower is better for both latency metrics.</figcaption>
+    <details id="raw"><summary>Full measurements and D-Loop reference</summary>
+    <div id="data-table" tabindex="0" role="region" aria-label="Benchmark table"></div>
+    <p><a href="#ref-loop">D-Loop</a> acceptance lengths come from the paper’s Table 3. The paper uses its own setup and has no Arena-Hard entry. A slash marks unavailable comparisons. <b>R2-D2 + D-Loop cuts</b> uses our two drafters with the four highest first-error scores across the block, verifying all five paths. It is a separate experiment.</p></details>
+    <a class="download" href="assets/data/results.csv" download="R2-D2-Qwen3-4B.csv">Download measured results (CSV) ↓</a>
+  </figure>
+  <div class="copy">
+    <h3>How we measured speed</h3>
+    <p>We ran one request at a time on a single NVIDIA A100 80 GB per run with Qwen3-4B, BF16 and FlashInfer. The first drafter was trained for five epochs. We used the second drafter at update 18,380. The original eight benchmarks and the later 52,002-instruction Alpaca run are shown together by default.</p>
+    <p>TPF counts output tokens per verification forward. TPOT measures elapsed client time after the first token divided by the remaining token count. We average requests within each benchmark. The server’s round time divides total decode time by the number of decode batches. These figures have different denominators.</p>
+    <p>Speedup divides autoregressive TPOT by method TPOT on the same benchmark and at the same temperature. We then average the speedups with equal weight per benchmark. The comparison measures decoding efficiency only.</p>
+  </div>
+</section>
+<section class="wrap" id="citation"><div class="copy">
+  <h2>Further reading</h2>
+  <ol class="refs">
+    <li id="ref-sampling"><a href="https://arxiv.org/abs/2211.17192">Fast Inference from Transformers via Speculative Decoding</a></li>
+    <li id="ref-dspark"><a href="https://arxiv.org/abs/2607.05147">DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation</a></li>
+    <li id="ref-loop"><a href="https://arxiv.org/abs/2610.06011">D-Loop: Looped Diffusion Drafting for Speculative Decoding</a></li>
+    <li><a href="https://arxiv.org/abs/2604.12989">Accelerating Speculative Decoding with Block Diffusion Draft Trees</a></li>
+  </ol>
+  <div class="toolbar"><h3>BibTeX · Project page</h3><button id="copy" class="text-button">Copy</button></div>
+  <pre id="bib">@misc{r2d2,
+  title = {Remask Tokens, Reuse States: Double Drafting with Confidence-Weighted Fusion for Speculative Decoding Acceleration},
+  howpublished = {Project page},
+  url = {https://linyewei526.github.io/blog/r2-d2/}
+}</pre>
+</div></section>
+</main>
+<footer class="wide"><a href="../">← Academic Blog</a><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>
