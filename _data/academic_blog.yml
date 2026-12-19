@@ -1,8 +1,8 @@
 - title: "Remask Tokens, Reuse States: Double Drafting with Confidence-Weighted Fusion for Speculative Decoding Acceleration"
   authors: [Linye Wei, Puyang Hong, Meng Li]
   url: /blog/r2-d2/
-  image: /blog/r2-d2/assets/figures/preview-light.webp?v=sentence1
-  image_dark: /blog/r2-d2/assets/figures/preview-dark.webp?v=sentence1
+  image: /blog/r2-d2/assets/figures/preview-light.webp?v=sentence2
+  image_dark: /blog/r2-d2/assets/figures/preview-dark.webp?v=sentence2
   width: 1128
   height: 655
   image_alt: "R2-D2 keeps the first three tokens and rewrites “are good with hidden states” as “is good for speculative decoding”."

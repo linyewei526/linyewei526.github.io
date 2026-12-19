@@ -59,7 +59,7 @@ window.R2 = (() => {
   const example = {
     first: 'R2 - D2 are good with hidden states'.split(' '),
     repaired: 'R2 - D2 is good for speculative decoding'.split(' '),
-    probability: [99,98,94,27,88,54,83,94],
+    probability: [99,98,94,27,88,54,36,44],
     continuation: '. It can edit a draft in place'.split(' '),
     cut: 3
   };
