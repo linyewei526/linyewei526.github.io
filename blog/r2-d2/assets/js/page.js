@@ -55,5 +55,14 @@ window.R2 = (() => {
     setTimeout(()=>$('copy').textContent=t('Copy','复制'),2100);
   };
   const key = (color,name)=>'<span><i style="background:var(--'+color+')"></i>'+name+'</span>';
-  return {$,cn,t,buttons,key,reduce:matchMedia('(prefers-reduced-motion: reduce)')};
+  // The diagrams use whitespace-separated units, independent of model tokenization.
+  const example = {
+    first: 'R2 - D2 are good with hidden states'.split(' '),
+    repaired: 'R2 - D2 is good for speculative decoding'.split(' '),
+    probability: [99,98,94,27,88,54,83,94],
+    continuation: '. It can edit a draft in place'.split(' '),
+    cut: 3
+  };
+  example.block = example.first.concat(example.continuation);
+  return {$,cn,t,buttons,key,example,reduce:matchMedia('(prefers-reduced-motion: reduce)')};
 })();

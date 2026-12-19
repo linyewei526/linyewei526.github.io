@@ -35,7 +35,7 @@ function selectMasks(p) {
 }
 (() => {
   const {$,t,buttons,key}=R2;
-  const initial=[.98,.96,.89,.74,.94,.68,.80,.86,.96,.87,.62,.95,.79,.90,.85,.65];
+  const initial=R2.example.probability.map(p=>p/100).concat([.96,.87,.62,.95,.79,.90,.85,.65]);
   const p=initial.slice(),slider=$('cut-p');
   let current=3,ours=true;
   $('cut-key').innerHTML=key('blue',t('First-error score','首错分数'))+key('purple',t('Cut weight','切点权重'));
@@ -54,14 +54,14 @@ function selectMasks(p) {
     cols.forEach((b,i)=>{
       b.className=(ours?locked:standard).includes(i)?'locked':ours&&added.includes(i)?'added':'';
       b.setAttribute('aria-pressed',String(current===i));
-      b.title=t('Position ','位置 ')+i+' · p = '+p[i].toFixed(2)+' · s = '+pct(s[i])+' · w = '+pct(w[i]);
+      b.title=t('Position ','位置 ')+i+' · '+R2.example.block[i]+' · p = '+p[i].toFixed(2)+' · s = '+pct(s[i])+' · w = '+pct(w[i]);
       b.setAttribute('aria-label',b.title);
       b.querySelector('i').style.height=100*s[i]/scale+'%';
       b.querySelector('i+i').style.height=100*w[i]/scale+'%';
     });
     slider.value=Math.round(p[current]*100);
     $('cut-value').textContent=p[current].toFixed(2);
-    $('cut-label').textContent=t('Position ','位置 ')+current+' · p';
+    $('cut-label').textContent=t('Position ','位置 ')+current+' · '+R2.example.block[current]+' · p';
     $('cut-facts').innerHTML=(ours?
       '<b class="blue">'+t('Locked ','锁定 ')+locked.join(', ')+'</b>　<b class="violet">'+t('Complementary ','互补 ')+added.join(', ')+'</b>':
       '<b class="blue">Top 4　'+standard.join(', ')+'</b>')+

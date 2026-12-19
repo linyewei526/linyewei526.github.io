@@ -12,17 +12,17 @@
   <link rel="alternate" hreflang="en" href="https://linyewei526.github.io/blog/r2-d2/">
   <link rel="alternate" hreflang="zh-CN" href="https://linyewei526.github.io/blog/r2-d2/cn/">
   <meta property="og:title" content="Remask Tokens, Reuse States: Double Drafting with Confidence-Weighted Fusion for Speculative Decoding Acceleration">
-  <meta property="og:image" content="https://linyewei526.github.io/blog/r2-d2/assets/figures/overview.png">
+  <meta property="og:image" content="https://linyewei526.github.io/blog/r2-d2/assets/figures/overview.png?v=sentence1">
   <meta property="og:type" content="article">
   <meta name="twitter:card" content="summary_large_image">
   <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
   <link rel="icon" href="assets/figures/logo.svg">
-  <link rel="stylesheet" href="assets/css/site.css?v=grid1">
+  <link rel="stylesheet" href="assets/css/site.css?v=sentence1">
   <script defer src="assets/data/results.js"></script>
-  <script defer src="assets/js/page.js"></script>
-  <script defer src="assets/js/round.js"></script>
-  <script defer src="assets/js/cuts.js"></script>
-  <script defer src="assets/js/tree.js"></script>
+  <script defer src="assets/js/page.js?v=sentence1"></script>
+  <script defer src="assets/js/round.js?v=sentence1"></script>
+  <script defer src="assets/js/cuts.js?v=sentence1"></script>
+  <script defer src="assets/js/tree.js?v=sentence1"></script>
   <script defer src="assets/js/results.js"></script>
 </head>
 <body id="top">
@@ -47,7 +47,7 @@
   </header>
   <figure class="panel wide hero-demo" id="demo">
     <div class="toolbar">
-      <h3>Count down from 8</h3>
+      <h3>Repair a draft</h3>
       <div class="transport">
         <button type="button" class="icon" id="prev" aria-label="Previous step">‹</button><button type="button" id="play" class="play">▶ Play round</button><button type="button" class="icon" id="next" aria-label="Next step">›</button>
       </div>
@@ -56,13 +56,13 @@
     <div class="steps" id="steps" role="group" aria-label="Round steps"></div>
     <div id="round-caption" aria-live="polite"></div>
   </figure>
-  <p class="legend wide">Illustrative greedy round with eight draft tokens and one repair. The evaluated model proposes 16 tokens and makes four repairs in parallel.</p>
+  <p class="legend wide">For illustration, each space-separated item counts as one token. This greedy example shows eight tokens and one repair. The evaluated model drafts 16 tokens and runs four repairs in parallel.</p>
 </div>
 <section class="wrap" id="overview">
   <div class="copy">
     <h2>One mistake can waste a whole suffix</h2>
-    <p>In the countdown, the first draft skips 5. The target can accept <strong>8, 7, 6</strong> and supply 5, but the rest of this draft follows the wrong prefix. The next round begins after just four output tokens.</p>
-    <p>What if the drafter could revise the sequence before verification? The second pass restores 5 and shifts the countdown back into place. With all eight proposals accepted, the target supplies 0 as the bonus token. One verification round now advances <strong>nine tokens</strong>.</p>
+    <p>The first drafter proposes “R2 - D2 <strong>are</strong> good with hidden states”. The target would accept “R2 - D2” and supply <strong>is</strong> at the fourth position. Even though the next word, <strong>good</strong>, is right, it follows the wrong prefix. This round would stop after four output tokens.</p>
+    <p>Before verification, the second drafter keeps the first three tokens and rewrites the suffix. It proposes “R2 - D2 <strong>is</strong> good <strong>for speculative decoding</strong>”. The target can now accept all eight tokens and add a period. A single verification pass advances <strong>nine tokens</strong>.</p>
     <p>The catch is that the true error is still unknown. We start with a five-layer <a href="#ref-dspark">DSpark</a> drafter, estimate several places to restart, and run a separate three-layer drafter on those alternatives as a batch. We keep the original draft as a fallback.</p>
   </div>
   <div class="pipeline">
@@ -88,7 +88,7 @@
     <figcaption id="mix-caption" aria-live="polite"></figcaption>
   </figure>
   <div class="copy">
-    <p>Try position 3, where the first draft proposes 4. At <i>p</i> = 0.27, the hidden state gets a coefficient of 0.27 and the projected mask gets 0.73. At position 4, the input is also masked, but we retain much more of its first state. A learned projection <i>P</i> changes the direction and scale of the mask representation. The coefficients alone do not determine the two vector norms.</p>
+    <p>Compare <strong>are</strong> and <strong>good</strong>. Both are masked. At <strong>are</strong> (position 3), the second drafter takes 27% of the first hidden state and 73% of the projected mask. At <strong>good</strong> (position 4), the weights are 88% and 12%. The second drafter can recover <strong>good</strong> even as it changes <strong>are</strong> to <strong>is</strong>. The projection <i>P</i> learns the direction and scale of the mask representation, so these weights alone do not determine the vector norms.</p>
     <details><summary>Inside the three-layer second drafter</summary>
     <p>Both regions attend to previously available target context and to the entire fixed prefix. Only suffix queries can read the repair region. This asymmetric attention keeps the fixed side independent of the masked side while allowing repair positions to exchange information.</p>
     <p>The three layers process the block in parallel. Their final RMSNorm output feeds the shared LM head directly. Markov decoding starts from the last retained token, or the anchor at cut zero. Each newly proposed token conditions the next step without rerunning the transformer.</p>
@@ -109,7 +109,7 @@
     <div id="cut-grid"></div>
     <div class="slider-row"><label for="cut-p" id="cut-label"></label><input id="cut-p" type="range" min="1" max="100"><output id="cut-value" for="cut-p"></output></div>
     <div class="cut-facts"><div id="cut-facts"></div><button class="text-button" id="reset-cuts">Reset</button></div>
-    <figcaption>Select a column, then adjust its probability. Both policies use the same 16 illustrative values. Positions are zero-based throughout.</figcaption>
+    <figcaption>Indices start at 0. The first eight positions use the same example, with <b>are</b> at index 3. Select any of the 16 columns and adjust its probability to compare the policies.</figcaption>
   </figure>
   <div class="copy">
     <h3>From likely errors to useful cuts</h3>
@@ -135,7 +135,7 @@
     <div class="slider-row"><label for="path-p">Suffix confidence</label><input id="path-p" type="range" min="40" max="99" value="95"><output id="path-p-value" for="path-p">0.95</output></div>
     <div id="tree-count"></div>
     <div id="node-info"></div>
-    <figcaption>A separate example with synthetic paths and probabilities. Select a node to inspect its prefix. Lower confidence on uncontested transitions to see when Auto drops from 32 to 24 rows. The numbered controls force a budget.</figcaption>
+    <figcaption>Here we extend the example to 16 positions with illustrative branches and scores. Select a word to see its entire prefix. Lower the suffix confidence to see when Auto switches from 32 to 24 rows.</figcaption>
   </figure>
   <div class="copy">
     <h3>Score the route to a token</h3>
@@ -161,7 +161,7 @@
   <figure class="panel">
     <div class="toolbar"><h3>Where the loss starts</h3><button class="text-button" id="draw-cut">Draw another cut</button></div>
     <div id="weights"></div>
-    <div class="slider-row"><label for="train-k">First error k</label><input id="train-k" type="range" min="0" max="15" value="7"><output id="train-k-value" for="train-k">7</output></div>
+    <div class="slider-row"><label for="train-k">First error k</label><input id="train-k" type="range" min="0" max="15" value="3"><output id="train-k-value" for="train-k">3</output></div>
     <figcaption id="train-note"></figcaption>
   </figure>
   <div class="copy">

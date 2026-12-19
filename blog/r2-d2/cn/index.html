@@ -12,17 +12,17 @@
   <link rel="alternate" hreflang="en" href="https://linyewei526.github.io/blog/r2-d2/">
   <link rel="alternate" hreflang="zh-CN" href="https://linyewei526.github.io/blog/r2-d2/cn/">
   <meta property="og:title" content="Remask Tokens, Reuse States: Double Drafting with Confidence-Weighted Fusion for Speculative Decoding Acceleration">
-  <meta property="og:image" content="https://linyewei526.github.io/blog/r2-d2/assets/figures/overview.png">
+  <meta property="og:image" content="https://linyewei526.github.io/blog/r2-d2/assets/figures/overview.png?v=sentence1">
   <meta property="og:type" content="article">
   <meta name="twitter:card" content="summary_large_image">
   <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
   <link rel="icon" href="../assets/figures/logo.svg">
-  <link rel="stylesheet" href="../assets/css/site.css?v=grid1">
+  <link rel="stylesheet" href="../assets/css/site.css?v=sentence1">
   <script defer src="../assets/data/results.js"></script>
-  <script defer src="../assets/js/page.js"></script>
-  <script defer src="../assets/js/round.js"></script>
-  <script defer src="../assets/js/cuts.js"></script>
-  <script defer src="../assets/js/tree.js"></script>
+  <script defer src="../assets/js/page.js?v=sentence1"></script>
+  <script defer src="../assets/js/round.js?v=sentence1"></script>
+  <script defer src="../assets/js/cuts.js?v=sentence1"></script>
+  <script defer src="../assets/js/tree.js?v=sentence1"></script>
   <script defer src="../assets/js/results.js"></script>
 </head>
 <body id="top">
@@ -47,7 +47,7 @@
   </header>
   <figure class="panel wide hero-demo" id="demo">
     <div class="toolbar">
-      <h3>从 8 开始倒数</h3>
+      <h3>一次起草，一次修复</h3>
       <div class="transport">
         <button type="button" class="icon" id="prev" aria-label="上一步">‹</button><button type="button" id="play" class="play">▶ 播放一轮</button><button type="button" class="icon" id="next" aria-label="下一步">›</button>
       </div>
@@ -56,13 +56,13 @@
     <div class="steps" id="steps" role="group" aria-label="起草步骤"></div>
     <div id="round-caption" aria-live="polite"></div>
   </figure>
-  <p class="legend wide">示例采用 8 个草稿 token 和 1 条修复分支，使用贪心解码。实测模型起草 16 个 token，并行生成 4 条修复分支。</p>
+  <p class="legend wide">示例按空格划分，将每一格视为一个 token。这里用 8 个 token 和一条修复分支演示贪心解码。实测时每轮起草 16 个 token，并行生成 4 条修复分支。</p>
 </div>
 <section class="wrap" id="overview">
   <div class="copy">
     <h2>一个错误，为什么会浪费整段后缀？</h2>
-    <p>在倒数示例中，第一次起草漏掉了 5。目标模型可以接收 <strong>8、7、6</strong>，再补上 5。后面的草稿即使看起来很像正确答案，也接在了错误的前缀上，这一轮只能推进 4 个 token。</p>
-    <p>如果在验证前让起草器再看一次呢？第二次起草补回 5，后面的数字也一并回到正确位置。8 个候选全部通过，目标模型再补出 0，同一轮验证便能推进 <strong>9 个 token</strong>。</p>
+    <p>第一轮草稿是“R2 - D2 <strong>are</strong> good with hidden states”。如果现在就验证，目标模型会接受“R2 - D2”，在第 4 个位置补出 <strong>is</strong>。下一个词 <strong>good</strong> 虽然猜对了，却接在错误的前缀上。这一轮只能推进 4 个 token。</p>
+    <p>在验证之前，第二个起草器保留前三个 token，重新起草后缀，得到“R2 - D2 <strong>is</strong> good <strong>for speculative decoding</strong>”。这次目标模型可以接受全部 8 个 token，再补出一个英文句点。一次验证就推进了 <strong>9 个 token</strong>。</p>
     <p>困难在于，此时还不知道真正的错误在哪里。我们先用五层 <a href="#ref-dspark">DSpark</a> 起草器生成完整草稿，估计几个值得重新起草的位置，再用一个独立的三层起草器把这些分支合批处理。第一份草稿始终保留。</p>
   </div>
   <div class="pipeline">
@@ -88,7 +88,7 @@
     <figcaption id="mix-caption" aria-live="polite"></figcaption>
   </figure>
   <div class="copy">
-    <p>试试位置 3。第一轮在这里提出了 4，概率为 0.27，因此隐藏状态系数为 0.27，投影后的 MASK 系数为 0.73。位置 4 同样被遮蔽，却能保留更多原始状态。投影矩阵 <i>P</i> 学习调整 MASK 表示的尺度和方向，系数本身不能决定两路向量的实际范数。</p>
+    <p>对比 <strong>are</strong> 和 <strong>good</strong>。两处都被遮蔽了。在 <strong>are</strong> 所在的位置 3，第一轮隐藏状态的系数是 27%，投影后 MASK 的系数是 73%。在 <strong>good</strong> 所在的位置 4，这两个系数分别是 88% 和 12%。因此第二轮可以把 <strong>are</strong> 改成 <strong>is</strong>，同时重新生成 <strong>good</strong>。投影矩阵 <i>P</i> 学习调整 MASK 表示的方向和尺度，两个系数本身不能决定向量的实际范数。</p>
     <details><summary>三层 Second Drafter 内部怎样处理？</summary>
     <p>两侧都能读取已有的目标模型历史上下文和整个固定前缀。只有修复区的查询可以读取修复区。这种非对称注意力让固定区保持独立，同时允许后缀各位置相互交流。</p>
     <p>三层主干一次处理整块，Final RMSNorm 的输出直接送入共享 LM Head。Markov 解码从最后一个保留的 token 开始，切点为 0 时使用锚点。每个新 token 都为下一步提供条件，无需重复运行三层主干。</p>
@@ -109,7 +109,7 @@
     <div id="cut-grid"></div>
     <div class="slider-row"><label for="cut-p" id="cut-label"></label><input id="cut-p" type="range" min="1" max="100"><output id="cut-value" for="cut-p"></output></div>
     <div class="cut-facts"><div id="cut-facts"></div><button class="text-button" id="reset-cuts">重置</button></div>
-    <figcaption>点选一列，拖动滑块调整概率。两种策略共用同一组 16 个示例概率。全文位置编号从 0 开始。</figcaption>
+    <figcaption>横轴是从 0 开始的位置索引。前八个位置沿用上面的例句，<b>are</b> 的索引为 3。任选 16 列中的一列，调整概率对比两种策略。</figcaption>
   </figure>
   <div class="copy">
     <h3>从可能的首错推到有用的切点</h3>
@@ -135,7 +135,7 @@
     <div class="slider-row"><label for="path-p">后缀置信度</label><input id="path-p" type="range" min="40" max="99" value="95"><output id="path-p-value" for="path-p">0.95</output></div>
     <div id="tree-count"></div>
     <div id="node-info"></div>
-    <figcaption>这里使用独立的示例分支和模拟概率。点选节点查看整段前缀。调低无分歧位置的示例置信度，观察自动预算何时从 32 行降到 24 行。也可点击数字强制指定预算。</figcaption>
+    <figcaption>这里把例句扩展到 16 个位置，分支和分数用于演示。点选一个词即可查看整段前缀。调低后缀置信度，观察自动预算何时从 32 行降到 24 行。</figcaption>
   </figure>
   <div class="copy">
     <h3>看抵达节点的整条路径</h3>
@@ -161,7 +161,7 @@
   <figure class="panel">
     <div class="toolbar"><h3>损失从哪里开始？</h3><button class="text-button" id="draw-cut">重新抽取切点</button></div>
     <div id="weights"></div>
-    <div class="slider-row"><label for="train-k">真实首错 k</label><input id="train-k" type="range" min="0" max="15" value="7"><output id="train-k-value" for="train-k">7</output></div>
+    <div class="slider-row"><label for="train-k">真实首错 k</label><input id="train-k" type="range" min="0" max="15" value="3"><output id="train-k-value" for="train-k">3</output></div>
     <figcaption id="train-note"></figcaption>
   </figure>
   <div class="copy">
