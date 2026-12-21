@@ -23,6 +23,8 @@ author_profile: true
 
 🔥 新闻动态 {#news}
 ------
+- <span class="news-date2">**2026.12.17**</span> 🎉 我们的工作 **[StepTune](https://arxiv.org/abs/2610.15527){:target="_blank"}** 被 **ICLR 2027** 接收!
+  
 - <span class="news-date2">**2026.09.21**</span> 🏆 我获得了北京大学**五四奖学金**！
 
 - <span class="news-date2">**2026.09.21**</span> 🏆 我获得了北京大学**三好学生**！
@@ -53,13 +55,17 @@ author_profile: true
   **韦临烨**, 陈文珏, 汤平之, 郭笑天, 叶乐, 王润声, 李萌  
   **DAC 2026**, **CCF-A**, \[[Paper](http://arxiv.org/abs/2511.21759){:target="_blank"}\] \[[Github](https://github.com/PKU-SEC-Lab/ODB-dLLM){:target="_blank"}\]
 
+- SpecASR: Accelerating LLM-based Automatic Speech Recognition via Speculative Decoding  
+  **韦临烨**, 仲书璋, 许颂强, 王润声, 黄如, 李萌  
+  **DAC 2025**, **CCF-A**, \[[Paper](http://arxiv.org/abs/2507.18181){:target="_blank"}\]
+
 - No Redundancy, No Stall: Lightweight Streaming 3D Gaussian Splatting for Real-time Rendering  
   **韦临烨**, 汤佳骏, 费凡, 施柏鑫, 王润声, 李萌  
   **ICCAD 2025**, **CCF-B**, \[[Paper](http://arxiv.org/abs/2507.21572){:target="_blank"}\]
 
-- SpecASR: Accelerating LLM-based Automatic Speech Recognition via Speculative Decoding  
-  **韦临烨**, 仲书璋, 许颂强, 王润声, 黄如, 李萌  
-  **DAC 2025**, **CCF-A**, \[[Paper](http://arxiv.org/abs/2507.18181){:target="_blank"}\]
+- A Step in the Right Place: Understanding and Optimizing Timestep Placement in Continuous Diffusion Language Models  
+  郑树天, 于志鸿, **韦临烨**, 张泽阳, 李萌  
+  **ICLR 2027**, **CCF-A**, \[[Paper](https://arxiv.org/abs/2610.15527){:target="_blank"}\]
 
 - VR-YOLO: Enhancing PCB Defect Detection with Viewpoint Robustness Based on YOLO  
   朱恒毅\*, **韦临烨\***, 李鹤  
