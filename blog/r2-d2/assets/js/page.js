@@ -36,13 +36,23 @@ window.R2 = (() => {
   function activeSection() {
     queued = false;
     const current = reverse.find(a => $(a.hash.slice(1)).getBoundingClientRect().top <= 140);
+    let section = current?.hash || '';
+    if ($('references').getBoundingClientRect().top <= 140) section = '#references';
+    // A short citation section may never reach the top of the viewport.
+    if ($('citation').getBoundingClientRect().top <= 140 ||
+        window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2) section = '#citation';
     anchors.forEach(a => {
-      if (a === current) a.setAttribute('aria-current','location');
+      if (a.hash === section) a.setAttribute('aria-current','location');
       else a.removeAttribute('aria-current');
     });
-    lang.setAttribute('href', alt + (file?'index.html':'') + (current?.hash || ''));
+    // Keep the selected reference when switching languages.
+    const target = document.querySelector(':target:is(.refs li, sup.ref a)');
+    const box = target?.getBoundingClientRect();
+    const hash = box && box.top < innerHeight && box.bottom > 90 ? '#'+target.id : section;
+    lang.setAttribute('href', alt + (file?'index.html':'') + hash);
   }
   activeSection();
+  window.addEventListener('hashchange',activeSection);
   window.addEventListener('scroll',()=>{if(!queued) requestAnimationFrame(activeSection);queued=true;},{passive:true});
   $('copy').onclick=async()=>{
     let copied = false;
@@ -51,8 +61,8 @@ window.R2 = (() => {
       const sel=getSelection();sel.removeAllRanges();sel.addRange(r);
       try {copied=document.execCommand('copy');}catch(_){}
     }
-    $('copy').textContent=copied?t('Copied','已复制'):t('Select and copy','选中后复制');
-    setTimeout(()=>$('copy').textContent=t('Copy','复制'),2100);
+    $('copy-label').textContent=copied?t('Copied','已复制'):t('Select and copy','选中后复制');
+    setTimeout(()=>$('copy-label').textContent=t('Copy','复制'),2100);
   };
   const key = (color,name)=>'<span><i style="background:var(--'+color+')"></i>'+name+'</span>';
   // The diagrams use whitespace-separated units, independent of model tokenization.

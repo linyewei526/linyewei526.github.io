@@ -17,10 +17,10 @@
   <meta name="twitter:card" content="summary_large_image">
   <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
   <link rel="icon" href="assets/figures/logo.svg">
-  <link rel="stylesheet" href="assets/css/site.css?v=prefix32">
+  <link rel="stylesheet" href="assets/css/site.css?v=refs1">
   <link rel="stylesheet" href="assets/css/pipeline.css?v=story1">
   <script defer src="assets/data/results.js?v=nine"></script>
-  <script defer src="assets/js/page.js?v=sentence2"></script>
+  <script defer src="assets/js/page.js?v=refs1"></script>
   <script defer src="assets/js/round.js?v=training2"></script>
   <script defer src="assets/js/cuts.js?v=weights"></script>
   <script defer src="assets/js/pipeline.js?v=prefix32"></script>
@@ -34,7 +34,7 @@
   <div class="sections">
     <a href="#demo">Demo</a><a href="#fusion">Fusion</a><a href="#pipeline">Pipeline</a><a href="#training">Training</a><a href="#cuts">Cuts</a><a href="#tree">Tree</a><a href="#results">Results</a>
   </div>
-  <a class="cite" href="#citation">BibTeX</a>
+  <a class="cite" href="#citation">Citation</a>
   <a class="lang" href="cn/" hreflang="zh-CN" aria-label="中文版">CN</a>
   <button id="theme" type="button" aria-label="Toggle theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></g></svg></button>
 </nav>
@@ -63,9 +63,10 @@
 <section class="wrap" id="overview">
   <div class="copy">
     <h2>One mistake can waste a whole suffix</h2>
+    <p>In speculative decoding, a small model drafts several tokens and the target checks them in parallel<sup class="ref"><a id="cite-sampling" href="#ref-sampling" aria-label="Reference 1 · Fast Inference from Transformers via Speculative Decoding">[1]</a></sup><sup class="ref"><a id="cite-specsampling" href="#ref-specsampling" aria-label="Reference 2 · Accelerating Large Language Model Decoding with Speculative Sampling">[2]</a></sup>. DFlash<sup class="ref"><a id="cite-dflash" href="#ref-dflash" aria-label="Reference 3 · DFlash: Block Diffusion for Flash Speculative Decoding">[3]</a></sup> takes this a step further by drafting a whole block in parallel, too.</p>
     <p>The first drafter proposes “R2 - D2 <strong>are</strong> good with hidden states”. The target would accept “R2 - D2” and supply <strong>is</strong> at the fourth position. Even though the next word, <strong>good</strong>, is right, it follows the wrong prefix. This round would stop after four output tokens.</p>
     <p>Before verification, the second drafter keeps the first three tokens and rewrites the suffix. It proposes “R2 - D2 <strong>is</strong> good <strong>for speculative decoding</strong>”. The target can now accept all eight tokens and add a period. A single verification pass advances <strong>nine tokens</strong>.</p>
-    <p>The catch is that the true error is still unknown. We start with a five-layer <a href="#ref-dspark">DSpark</a> drafter, estimate several places to restart, and run a separate three-layer drafter on those alternatives as a batch. We keep the original draft as a fallback.</p>
+    <p>The catch is that the true error is still unknown. We start with a five-layer DSpark<sup class="ref"><a id="cite-dspark" href="#ref-dspark" aria-label="Reference 4 · DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation">[4]</a></sup> drafter, estimate several places to restart, and run a separate three-layer drafter on those alternatives as a batch. We keep the original draft as a fallback.</p>
   </div>
   <div class="pipeline">
     <div class="pipe first"><b>First draft</b><span>16 tokens + states</span></div>
@@ -79,7 +80,8 @@
     <p class="kicker">01 · Confidence-weighted fusion</p>
     <h2>What survives the mask?</h2>
     <p>How can we change “are” to “is” without losing the clues that helped the first drafter predict “good”?</p>
-    <p>We took inspiration from <a href="https://arxiv.org/abs/2510.11052">Latent Refinement Decoding</a> for diffusion language models. It lets a masked position carry information into the next step by mixing a mask embedding with a probability-weighted average of token embeddings. R2-D2 carries forward the first drafter’s <strong>hidden state</strong>. Remasking frees the second drafter to choose another word. Reusing the state makes the computation deeper at that position, with three more layers refining what the first five computed.</p>
+    <p>Latent Refinement Decoding<sup class="ref"><a id="cite-lrd" href="#ref-lrd" aria-label="Reference 5 · Latent Refinement Decoding: Enhancing Diffusion-Based Language Models by Refining Belief States">[5]</a></sup> inspired us to keep information at masked positions. It mixes the MASK embedding with a probability-weighted average of candidate embeddings. Soft-Masked Diffusion<sup class="ref"><a id="cite-softmask" href="#ref-softmask" aria-label="Reference 6 · Soft-Masked Diffusion Language Models">[6]</a></sup> uses the top candidates for this mixture. Residual Context Diffusion<sup class="ref"><a id="cite-rcd" href="#ref-rcd" aria-label="Reference 7 · Residual Context Diffusion Language Models">[7]</a></sup> recycles information from predictions that would otherwise be discarded.</p>
+    <p>Loopholing<sup class="ref"><a id="cite-loopholing" href="#ref-loopholing" aria-label="Reference 8 · Loopholing Discrete Diffusion: Deterministic Bypass of the Sampling Wall">[8]</a></sup> and Relay<sup class="ref"><a id="cite-relay" href="#ref-relay" aria-label="Reference 9 · Learned Relay Representations for Forward-Thinking Discrete Diffusion Models">[9]</a></sup> also pass latent representations between denoising steps. In R2-D2, we pass the first drafter’s <strong>hidden state</strong> to the second drafter at the same position. Remasking lets it choose another word while its three layers refine what the first five computed.</p>
     <p>At position <i>i</i>, the first drafter proposes a token <i>d<sub>1,i</sub></i>. We keep its hidden state <i>H<sub>1,i</sub></i> and the probability <i>p<sub>i</sub></i> of the proposed token after the Markov head adjusts the scores using the preceding token.</p>
     <p><strong>What is <i>C</i>?</strong> It is the sequence of token embeddings after remasking. We keep the tokens before the cut <i>b</i> and replace every token from <i>b</i> onward with MASK. We then look up each token in <i>E</i>, the frozen embedding table shared with the first drafter.</p>
     <div class="equations" lang="en">
@@ -98,7 +100,7 @@
         <div><b><em class="blue">p<sub>i</sub> H<sub>1,i</sub></em> <span class="mask-term">+ <em class="violet">(1 − p<sub>i</sub>) P(RMSNorm(C<sub>i</sub>))</em></span></b><small>i ≥ b</small></div>
       </div>
     </div>
-    <p><strong>Where does position enter?</strong> Masked positions can already differ in their first-pass states and mixing weights. The second drafter also keeps the original position of each token. Inside each attention layer, rotary position embeddings (RoPE) rotate the queries and keys at those positions. No positional vector is added to <i>C<sub>i</sub></i>.</p>
+    <p><strong>Where does position enter?</strong> Masked positions can already differ in their first-pass states and mixing weights. The second drafter also keeps the original position of each token. Inside each attention layer, rotary position embeddings (RoPE)<sup class="ref"><a id="cite-rope" href="#ref-rope" aria-label="Reference 10 · RoFormer: Enhanced Transformer with Rotary Position Embedding">[10]</a></sup> rotate the queries and keys at those positions. No positional vector is added to <i>C<sub>i</sub></i>.</p>
   </div>
   <figure class="panel">
     <div class="toolbar"><h3>Inside one repair</h3><button class="text-button" id="reset-mix">Reset</button></div>
@@ -116,7 +118,8 @@
   <div class="copy">
     <p class="kicker">02 · Inference pipeline</p>
     <h2>Five layers to draft, three to refine</h2>
-    <p>In each round, the five-layer <a href="#ref-dspark">DSpark</a> drafter runs once. We save its final normalized states <i>H₁</i> before the shared LM head. Markov decoding gives us the first draft <i>D₁</i> and its token probabilities <i>p</i>. We use the same eight tokens as in the opening demo. This time we keep <i>D₁</i> intact and try four cuts in parallel.</p>
+    <p>How can a parallel draft use information from earlier tokens? xPress<sup class="ref"><a id="cite-xpress" href="#ref-xpress" aria-label="Reference 11 · XPress: Parallel Refinement for Diffusion Drafters in Speculative Decoding">[11]</a></sup> refines the block with a causal module. JetSpec<sup class="ref"><a id="cite-jetspec" href="#ref-jetspec" aria-label="Reference 12 · JetSpec: Breaking the Scaling Ceiling of Speculative Decoding with Parallel Tree Drafting">[12]</a></sup> conditions each branch on its own history, and JetSpec++<sup class="ref"><a id="cite-jetspecpp" href="#ref-jetspecpp" aria-label="Reference 13 · JetSpec++: Foresight Parallel Drafting with Self Refinements">[13]</a></sup> trains the drafter to revise predictions within a block.</p>
+    <p>In each round, the five-layer DSpark drafter runs once. We save its final normalized states <i>H₁</i> before the shared LM head. Markov decoding gives us the first draft <i>D₁</i> and its token probabilities <i>p</i>. We use the same eight tokens as in the opening demo. This time we keep <i>D₁</i> intact and try four cuts in parallel.</p>
   </div>
   <figure class="panel" id="flow">
     <div class="toolbar">
@@ -134,7 +137,7 @@
   <div class="copy">
     <p><strong>What can each position see?</strong> Within a repair branch, every position can read the target context cached from earlier rounds and the entire fixed prefix. Suffix positions can also attend to one another. The fixed prefix cannot read them. With the cut just before “are”, the masked position for “are” can use clues from “good” to its right, while the fixed “D2” cannot read either of them. The four branches never attend to one another.</p>
     <p><strong>Which computations run in parallel?</strong> The second drafter runs three layers in sequence. Each layer processes all positions in all four branches together. Its final RMSNorm output goes straight to the shared LM head. Markov decoding starts with the last retained token (“D2” here), or the anchor if the cut is zero. The three-layer second drafter needs only one forward pass.</p>
-    <p>We attach each new suffix to its fixed prefix to form a repaired block <i>D₂</i>. The target verifies the full first draft and selected repair prefixes in one pass. To recover the full sentence in the opening example, the second drafter has to learn both to change “are” and to reproduce “good”.</p>
+    <p>We attach each new suffix to its fixed prefix to form a repaired block <i>D₂</i>. With tree verification, as in SpecInfer<sup class="ref"><a id="cite-specinfer" href="#ref-specinfer" aria-label="Reference 14 · SpecInfer: Accelerating Generative Large Language Model Serving with Tree-based Speculative Inference and Verification">[14]</a></sup>, the target checks the full first draft and selected repair prefixes in one pass. To recover the full sentence in the opening example, the second drafter has to learn both to change “are” and to reproduce “good”.</p>
   </div>
 </section>
 <section class="wrap" id="training">
@@ -156,7 +159,7 @@
     <p class="kicker">04 · Choosing where to restart</p>
     <h2>Where should the four repairs start?</h2>
     <p>In our example, the first error is “<strong>are</strong>” at position 3. Start at 2 and the second drafter can still write “D2 is”. Start at 4 and “are” is already fixed in the prefix. However good the new suffix is, the branch cannot get past that error.</p>
-    <p><a href="#ref-loop">D-Loop</a> with four cuts picks the four most likely first errors. Its score estimates the chance that the earlier tokens all pass and the token at position <i>i</i> fails.</p>
+    <p>D²SD<sup class="ref"><a id="cite-d2sd" href="#ref-d2sd" aria-label="Reference 15 · D²SD: Accelerating Speculative Decoding with Dual Diffusion Draft Models">[15]</a></sup> uses a second drafter to regenerate the suffix. D-Loop<sup class="ref"><a id="cite-loop" href="#ref-loop" aria-label="Reference 16 · D-Loop: Looped Diffusion Drafting for Speculative Decoding">[16]</a></sup> runs the same drafter again. Both rank cuts by how likely the earlier tokens are to pass and the token at position <i>i</i> to fail. With four cuts, D-Loop takes the four highest scores.</p>
     <p class="math">s<sub>i</sub> = (1 − p<sub>i</sub>) ∏<sub>j &lt; i</sub> p<sub>j</sub></p>
     <p><strong class="blue">First two cuts.</strong> We use the D-Loop score to pick the two highest-scoring positions among the first eight tokens.</p>
     <p><strong class="violet">Two more cuts.</strong> To give earlier starts credit, we spread each first-error score across the cuts we would sample in training. In the example below, position 3 starts with a score of 66.6%. Cuts 1, 2 and 3 each receive 22.2 percentage points.</p>
@@ -178,7 +181,8 @@
   <div class="copy">
     <p class="kicker">05 · Budgeted verification</p>
     <h2>Which nodes should we verify with a budget of 32?</h2>
-    <p>We keep the <strong>entire first draft</strong>. The anchor and 16 draft tokens take 17 slots, leaving <strong>15 for repairs</strong>. We merge all four repairs into the same tree. Whenever two paths share the same prefix up to a token, that prefix takes just one slot.</p>
+    <p>EAGLE-2<sup class="ref"><a id="cite-eagle2" href="#ref-eagle2" aria-label="Reference 17 · EAGLE-2: Faster Inference of Language Models with Dynamic Draft Trees">[17]</a></sup> uses confidence to grow a different tree for each context. DDTree<sup class="ref"><a id="cite-ddtree" href="#ref-ddtree" aria-label="Reference 18 · Accelerating Speculative Decoding with Block Diffusion Draft Trees">[18]</a></sup> builds a tree from the token probabilities at each position in a block. PCTree<sup class="ref"><a id="cite-pctree" href="#ref-pctree" aria-label="Reference 19 · From Chains to Trees: Parent-Conditioned Drafting for Semi-Autoregressive Speculative Decoding">[19]</a></sup> uses DSpark’s Markov head to score children of each parent, and TreeSpark<sup class="ref"><a id="cite-treespark" href="#ref-treespark" aria-label="Reference 20 · TreeSpark: Learning to Draft the Trees You Verify for Speculative Decoding">[20]</a></sup> also trains on how those trees are built and pruned.</p>
+    <p>In R2-D2 the four repairs already give us alternatives. We keep the <strong>entire first draft</strong>. The anchor and 16 draft tokens take 17 slots, leaving <strong>15 for repairs</strong>. We merge all four repairs into the same tree. Whenever two paths share the same prefix up to a token, that prefix takes just one slot.</p>
     <p>To accept “good” in “R2 - D2 is good”, the target must first accept “R2 - D2 is”. That’s why we score the <strong>entire prefix</strong> ending at each candidate node.</p>
     <p>For each of the five paths, we multiply the probabilities of all tokens in that prefix. We take a weighted average of the five products, giving each path 20% here. A higher score means we expect the target to accept the whole prefix more often. We verify the top 15 repair nodes and the full first draft in one pass.</p>
   </div>
@@ -213,22 +217,49 @@
     <figcaption>Select a benchmark to compare all methods. The bars use the same scale in each view. Lower is better for both latency metrics.</figcaption>
   </figure>
 </section>
-<section class="wrap" id="citation"><div class="copy">
-  <h2>Further reading</h2>
-  <ol class="refs">
-    <li id="ref-sampling"><a href="https://arxiv.org/abs/2211.17192">Fast Inference from Transformers via Speculative Decoding</a></li>
-    <li id="ref-lrd"><a href="https://arxiv.org/abs/2510.11052">Latent Refinement Decoding: Enhancing Diffusion-Based Language Models by Refining Belief States</a></li>
-    <li id="ref-dspark"><a href="https://arxiv.org/abs/2607.05147">DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation</a></li>
-    <li id="ref-loop"><a href="https://arxiv.org/abs/2610.06011">D-Loop: Looped Diffusion Drafting for Speculative Decoding</a></li>
-    <li><a href="https://arxiv.org/abs/2604.12989">Accelerating Speculative Decoding with Block Diffusion Draft Trees</a></li>
+<section class="wrap" id="references"><div class="copy">
+  <h2>References</h2>
+  <ol class="refs" role="list">
+    <li id="ref-sampling"><a class="ref-no" href="#cite-sampling" aria-label="Back to citation 1">[1]</a><span lang="en">Leviathan, Kalman &amp; Matias (2022). Fast Inference from Transformers via Speculative Decoding. <a class="paper" href="https://arxiv.org/abs/2211.17192">arXiv:2211.17192</a></span></li>
+    <li id="ref-specsampling"><a class="ref-no" href="#cite-specsampling" aria-label="Back to citation 2">[2]</a><span lang="en">C. Chen et al. (2023). Accelerating Large Language Model Decoding with Speculative Sampling. <a class="paper" href="https://arxiv.org/abs/2302.01318">arXiv:2302.01318</a></span></li>
+    <li id="ref-dflash"><a class="ref-no" href="#cite-dflash" aria-label="Back to citation 3">[3]</a><span lang="en">J. Chen, Liang &amp; Liu (2026). DFlash: Block Diffusion for Flash Speculative Decoding. <a class="paper" href="https://arxiv.org/abs/2602.06036">arXiv:2602.06036</a></span></li>
+    <li id="ref-dspark"><a class="ref-no" href="#cite-dspark" aria-label="Back to citation 4">[4]</a><span lang="en">Cheng et al. (2026). DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation. <a class="paper" href="https://arxiv.org/abs/2607.05147">arXiv:2607.05147</a></span></li>
+    <li id="ref-lrd"><a class="ref-no" href="#cite-lrd" aria-label="Back to citation 5">[5]</a><span lang="en">Zhu et al. (2025). Latent Refinement Decoding: Enhancing Diffusion-Based Language Models by Refining Belief States. <a class="paper" href="https://arxiv.org/abs/2510.11052">arXiv:2510.11052</a></span></li>
+    <li id="ref-softmask"><a class="ref-no" href="#cite-softmask" aria-label="Back to citation 6">[6]</a><span lang="en">Hersche et al. (2025). Soft-Masked Diffusion Language Models. <a class="paper" href="https://arxiv.org/abs/2510.17206">arXiv:2510.17206</a></span></li>
+    <li id="ref-rcd"><a class="ref-no" href="#cite-rcd" aria-label="Back to citation 7">[7]</a><span lang="en">Hu et al. (2026). Residual Context Diffusion Language Models. <a class="paper" href="https://arxiv.org/abs/2601.22954">arXiv:2601.22954</a></span></li>
+    <li id="ref-loopholing"><a class="ref-no" href="#cite-loopholing" aria-label="Back to citation 8">[8]</a><span lang="en">Jo et al. (2025). Loopholing Discrete Diffusion: Deterministic Bypass of the Sampling Wall. <a class="paper" href="https://arxiv.org/abs/2510.19304">arXiv:2510.19304</a></span></li>
+    <li id="ref-relay"><a class="ref-no" href="#cite-relay" aria-label="Back to citation 9">[9]</a><span lang="en">Rozonoyer et al. (2026). Learned Relay Representations for Forward-Thinking Discrete Diffusion Models. <a class="paper" href="https://arxiv.org/abs/2605.22967">arXiv:2605.22967</a></span></li>
+    <li id="ref-rope"><a class="ref-no" href="#cite-rope" aria-label="Back to citation 10">[10]</a><span lang="en">Su et al. (2021). RoFormer: Enhanced Transformer with Rotary Position Embedding. <a class="paper" href="https://arxiv.org/abs/2104.09864">arXiv:2104.09864</a></span></li>
+    <li id="ref-xpress"><a class="ref-no" href="#cite-xpress" aria-label="Back to citation 11">[11]</a><span lang="en">Wang et al. (2026). XPress: Parallel Refinement for Diffusion Drafters in Speculative Decoding. <a class="paper" href="https://arxiv.org/abs/2608.02438">arXiv:2608.02438</a></span></li>
+    <li id="ref-jetspec"><a class="ref-no" href="#cite-jetspec" aria-label="Back to citation 12">[12]</a><span lang="en">Hu et al. (2026). JetSpec: Breaking the Scaling Ceiling of Speculative Decoding with Parallel Tree Drafting. <a class="paper" href="https://arxiv.org/abs/2606.18394">arXiv:2606.18394</a></span></li>
+    <li id="ref-jetspecpp"><a class="ref-no" href="#cite-jetspecpp" aria-label="Back to citation 13">[13]</a><span lang="en">Feng et al. (2026). JetSpec++: Foresight Parallel Drafting with Self Refinements. <a class="paper" href="https://arxiv.org/abs/2610.19792">arXiv:2610.19792</a></span></li>
+    <li id="ref-specinfer"><a class="ref-no" href="#cite-specinfer" aria-label="Back to citation 14">[14]</a><span lang="en">Miao et al. (2023). SpecInfer: Accelerating Generative Large Language Model Serving with Tree-based Speculative Inference and Verification. <a class="paper" href="https://arxiv.org/abs/2305.09781">arXiv:2305.09781</a></span></li>
+    <li id="ref-d2sd"><a class="ref-no" href="#cite-d2sd" aria-label="Back to citation 15">[15]</a><span lang="en">Zhang et al. (2026). D²SD: Accelerating Speculative Decoding with Dual Diffusion Draft Models. <a class="paper" href="https://arxiv.org/abs/2606.04446">arXiv:2606.04446</a></span></li>
+    <li id="ref-loop"><a class="ref-no" href="#cite-loop" aria-label="Back to citation 16">[16]</a><span lang="en">K. Chen et al. (2026). D-Loop: Looped Diffusion Drafting for Speculative Decoding. <a class="paper" href="https://arxiv.org/abs/2610.06011">arXiv:2610.06011</a></span></li>
+    <li id="ref-eagle2"><a class="ref-no" href="#cite-eagle2" aria-label="Back to citation 17">[17]</a><span lang="en">Li et al. (2024). EAGLE-2: Faster Inference of Language Models with Dynamic Draft Trees. <a class="paper" href="https://arxiv.org/abs/2406.16858">arXiv:2406.16858</a></span></li>
+    <li id="ref-ddtree"><a class="ref-no" href="#cite-ddtree" aria-label="Back to citation 18">[18]</a><span lang="en">Ringel &amp; Romano (2026). Accelerating Speculative Decoding with Block Diffusion Draft Trees. <a class="paper" href="https://arxiv.org/abs/2604.12989">arXiv:2604.12989</a></span></li>
+    <li id="ref-pctree"><a class="ref-no" href="#cite-pctree" aria-label="Back to citation 19">[19]</a><span lang="en">Li et al. (2026). From Chains to Trees: Parent-Conditioned Drafting for Semi-Autoregressive Speculative Decoding. <a class="paper" href="https://arxiv.org/abs/2608.02123">arXiv:2608.02123</a></span></li>
+    <li id="ref-treespark"><a class="ref-no" href="#cite-treespark" aria-label="Back to citation 20">[20]</a><span lang="en">Zhao et al. (2026). TreeSpark: Learning to Draft the Trees You Verify for Speculative Decoding. <a class="paper" href="https://arxiv.org/abs/2610.20175">arXiv:2610.20175</a></span></li>
   </ol>
-  <div class="toolbar"><h3>BibTeX · Project page</h3><button id="copy" class="text-button">Copy</button></div>
-  <pre id="bib">@misc{r2d2,
-  title = {Remask Tokens, Reuse States: Double Drafting with Confidence-Weighted Fusion for Speculative Decoding Acceleration},
+</div></section>
+<section class="wrap" id="citation"><div class="copy">
+  <p class="kicker">Citation</p>
+  <h2>BibTeX</h2>
+  <div class="bib-card">
+    <div class="bib-bar">
+      <span>BibTeX Entry</span>
+      <button id="copy" class="text-button" type="button" aria-label="Copy BibTeX citation">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 3a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v6a1 1 0 0 0 1 1"/></svg>
+        <span id="copy-label" aria-live="polite">Copy</span>
+      </button>
+    </div>
+    <pre id="bib" lang="en">@misc{wei2026remask,
+  title  = {{Remask Tokens, Reuse States: Double Drafting with Confidence-Weighted Fusion for Speculative Decoding Acceleration}},
   author = {Wei, Linye and Hong, Puyang and Li, Meng},
-  howpublished = {Project page},
-  url = {https://linyewei526.github.io/blog/r2-d2/}
+  year   = {2026},
+  url    = {https://linyewei526.github.io/blog/r2-d2/}
 }</pre>
+  </div>
 </div></section>
 </main>
 <footer class="wide"><a href="../">← Academic Blog</a><a href="#top">Back to top ↑</a></footer>

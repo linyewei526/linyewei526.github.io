@@ -17,10 +17,10 @@
   <meta name="twitter:card" content="summary_large_image">
   <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
   <link rel="icon" href="../assets/figures/logo.svg">
-  <link rel="stylesheet" href="../assets/css/site.css?v=prefix32">
+  <link rel="stylesheet" href="../assets/css/site.css?v=refs1">
   <link rel="stylesheet" href="../assets/css/pipeline.css?v=story1">
   <script defer src="../assets/data/results.js?v=nine"></script>
-  <script defer src="../assets/js/page.js?v=sentence2"></script>
+  <script defer src="../assets/js/page.js?v=refs1"></script>
   <script defer src="../assets/js/round.js?v=training2"></script>
   <script defer src="../assets/js/cuts.js?v=weights"></script>
   <script defer src="../assets/js/pipeline.js?v=prefix32"></script>
@@ -34,7 +34,7 @@
   <div class="sections">
     <a href="#demo">演示</a><a href="#fusion">融合</a><a href="#pipeline">推理</a><a href="#training">训练</a><a href="#cuts">切点</a><a href="#tree">验证树</a><a href="#results">结果</a>
   </div>
-  <a class="cite" href="#citation">BibTeX</a>
+  <a class="cite" href="#citation">引用</a>
   <a class="lang" href="../" hreflang="en" aria-label="English">EN</a>
   <button id="theme" type="button" aria-label="切换主题"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></g></svg></button>
 </nav>
@@ -63,9 +63,10 @@
 <section class="wrap" id="overview">
   <div class="copy">
     <h2>一个错误，为什么会浪费整段后缀？</h2>
+    <p>推测解码先让小模型起草多个 token，再由目标模型并行验证<sup class="ref"><a id="cite-sampling" href="#ref-sampling" aria-label="参考文献 1 · Fast Inference from Transformers via Speculative Decoding">[1]</a></sup><sup class="ref"><a id="cite-specsampling" href="#ref-specsampling" aria-label="参考文献 2 · Accelerating Large Language Model Decoding with Speculative Sampling">[2]</a></sup>。DFlash<sup class="ref"><a id="cite-dflash" href="#ref-dflash" aria-label="参考文献 3 · DFlash: Block Diffusion for Flash Speculative Decoding">[3]</a></sup> 还把起草这一步并行化，一次生成整块草稿。</p>
     <p>第一轮草稿是“R2 - D2 <strong>are</strong> good with hidden states”。如果现在就验证，目标模型会接受“R2 - D2”，在第 4 个位置补出 <strong>is</strong>。下一个词 <strong>good</strong> 虽然猜对了，却接在错误的前缀上。这一轮只能推进 4 个 token。</p>
     <p>在验证之前，第二个起草器保留前三个 token，重新起草后缀，得到“R2 - D2 <strong>is</strong> good <strong>for speculative decoding</strong>”。这次目标模型可以接受全部 8 个 token，再补出一个英文句点。一次验证就推进了 <strong>9 个 token</strong>。</p>
-    <p>困难在于，此时还不知道真正的错误在哪里。我们先用五层 <a href="#ref-dspark">DSpark</a> 起草器生成完整草稿，估计几个值得重新起草的位置，再用一个独立的三层起草器把这些分支合批处理。第一份草稿始终保留。</p>
+    <p>困难在于，此时还不知道真正的错误在哪里。我们先用五层 DSpark<sup class="ref"><a id="cite-dspark" href="#ref-dspark" aria-label="参考文献 4 · DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation">[4]</a></sup> 起草器生成完整草稿，估计几个值得重新起草的位置，再用一个独立的三层起草器把这些分支合批处理。第一份草稿始终保留。</p>
   </div>
   <div class="pipeline">
     <div class="pipe first"><b>首次起草</b><span>16 个候选与隐藏状态</span></div>
@@ -79,7 +80,8 @@
     <p class="kicker">01 · 置信度加权融合</p>
     <h2>遮蔽 token 后，还能留下什么？</h2>
     <p>怎样把“are”改成“is”，同时保留第一轮猜对“good”时用到的线索？</p>
-    <p>我们的灵感来自扩散语言模型中的 <a href="https://arxiv.org/abs/2510.11052">Latent Refinement Decoding</a>。它把候选词的嵌入按预测概率加权平均，再与 MASK 嵌入混合。这样，即使一个位置仍被遮住，下一轮也能利用上一轮对这个位置的判断。R2-D2 传递的是第一轮起草器的<strong>隐藏状态</strong>。重新遮蔽让第二轮有机会换一个词，复用状态则加深了这个位置的推理。前五层已经算出的信息，可以交给后三层继续细化。</p>
+    <p>我们的灵感来自 Latent Refinement Decoding<sup class="ref"><a id="cite-lrd" href="#ref-lrd" aria-label="参考文献 5 · Latent Refinement Decoding: Enhancing Diffusion-Based Language Models by Refining Belief States">[5]</a></sup>。它把候选词的嵌入按预测概率加权平均，再与 MASK 嵌入混合。Soft-Masked Diffusion<sup class="ref"><a id="cite-softmask" href="#ref-softmask" aria-label="参考文献 6 · Soft-Masked Diffusion Language Models">[6]</a></sup> 用概率最高的几个候选词做混合。Residual Context Diffusion<sup class="ref"><a id="cite-rcd" href="#ref-rcd" aria-label="参考文献 7 · Residual Context Diffusion Language Models">[7]</a></sup> 也把原本会被丢弃的预测信息留给下一步。</p>
+    <p>Loopholing<sup class="ref"><a id="cite-loopholing" href="#ref-loopholing" aria-label="参考文献 8 · Loopholing Discrete Diffusion: Deterministic Bypass of the Sampling Wall">[8]</a></sup> 和 Relay<sup class="ref"><a id="cite-relay" href="#ref-relay" aria-label="参考文献 9 · Learned Relay Representations for Forward-Thinking Discrete Diffusion Models">[9]</a></sup> 在去噪步骤之间传递潜在表示。在 R2-D2 中，我们把首轮起草器的<strong>隐藏状态</strong>传给第二轮起草器的对应位置。重新遮蔽让第二轮有机会换词，后三层则能继续细化前五层算出的信息。</p>
     <p>第一轮起草在位置 <i>i</i> 提出 token <i>d<sub>1,i</sub></i>。我们保留该位置的隐藏状态 <i>H<sub>1,i</sub></i>，以及 Markov 头根据前一个 token 修正词表分数后，实际选中这个 token 的概率 <i>p<sub>i</sub></i>。</p>
     <p><strong><i>C</i> 是什么？</strong>它是重新遮蔽后的 token 嵌入序列。选定切点 <i>b</i> 后，保留它之前的 token，从 <i>b</i> 开始全部替换成 MASK。然后逐个查表，得到每个位置的嵌入 <i>C<sub>i</sub></i>。这里的 <i>E</i> 是与第一轮起草器共享的冻结词嵌入表。</p>
     <div class="equations" lang="en">
@@ -98,7 +100,7 @@
         <div><b><em class="blue">p<sub>i</sub> H<sub>1,i</sub></em> <span class="mask-term">+ <em class="violet">(1 − p<sub>i</sub>) P(RMSNorm(C<sub>i</sub>))</em></span></b><small>i ≥ b</small></div>
       </div>
     </div>
-    <p><strong>位置信息在哪里引入？</strong>即使后缀各位置查到相同的 MASK 嵌入，它们的第一轮隐藏状态和混合系数也可以不同。第二轮起草器沿用各 token 的原始位置，在每层注意力中通过旋转位置编码（RoPE）对查询向量 Q 和键向量 K 做旋转。<i>C<sub>i</sub></i> 本身没有加上位置向量。</p>
+    <p><strong>位置信息在哪里引入？</strong>即使后缀各位置查到相同的 MASK 嵌入，它们的第一轮隐藏状态和混合系数也可以不同。第二轮起草器沿用各 token 的原始位置，在每层注意力中通过旋转位置编码（RoPE）<sup class="ref"><a id="cite-rope" href="#ref-rope" aria-label="参考文献 10 · RoFormer: Enhanced Transformer with Rotary Position Embedding">[10]</a></sup> 对查询向量 Q 和键向量 K 做旋转。<i>C<sub>i</sub></i> 本身没有加上位置向量。</p>
   </div>
   <figure class="panel">
     <div class="toolbar"><h3>看清一个位置的融合</h3><button class="text-button" id="reset-mix">重置</button></div>
@@ -116,7 +118,8 @@
   <div class="copy">
     <p class="kicker">02 · 推理流程</p>
     <h2>五层起草，三层细化，一次送验</h2>
-    <p>每一轮，五层 <a href="#ref-dspark">DSpark</a> 起草器只运行一次。我们在共享 LM head 之前取出最终归一化的隐藏状态 <i>H₁</i>，再通过 LM head 和 Markov 解码得到首轮草稿 <i>D₁</i> 及逐位置概率 <i>p</i>。这里沿用开场演示的八个 token，保留完整的 <i>D₁</i>，同时从四个切点并行重起草。</p>
+    <p>并行起草时，怎样利用前面 token 的信息？xPress<sup class="ref"><a id="cite-xpress" href="#ref-xpress" aria-label="参考文献 11 · XPress: Parallel Refinement for Diffusion Drafters in Speculative Decoding">[11]</a></sup> 用一个因果模块细化整块草稿。JetSpec<sup class="ref"><a id="cite-jetspec" href="#ref-jetspec" aria-label="参考文献 12 · JetSpec: Breaking the Scaling Ceiling of Speculative Decoding with Parallel Tree Drafting">[12]</a></sup> 根据每条分支自己的前缀起草，JetSpec++<sup class="ref"><a id="cite-jetspecpp" href="#ref-jetspecpp" aria-label="参考文献 13 · JetSpec++: Foresight Parallel Drafting with Self Refinements">[13]</a></sup> 进一步训练起草器在块内修正预测。</p>
+    <p>每一轮，五层 DSpark 起草器只运行一次。我们在共享 LM head 之前取出最终归一化的隐藏状态 <i>H₁</i>，再通过 LM head 和 Markov 解码得到首轮草稿 <i>D₁</i> 及逐位置概率 <i>p</i>。这里沿用开场演示的八个 token，保留完整的 <i>D₁</i>，同时从四个切点并行重起草。</p>
   </div>
   <figure class="panel" id="flow">
     <div class="toolbar">
@@ -134,7 +137,7 @@
   <div class="copy">
     <p><strong>每个位置能看到什么？</strong> 在同一条分支内，所有位置都能读取此前缓存的目标模型上下文和完整的固定前缀。后缀各位置还能双向交换信息，固定前缀则不受后缀影响。以从“are”开始重起草为例，“are”所在的位置可以利用右侧“good”保留下来的线索，前缀里的“D2”则看不到它们。四条分支之间也互不可见。</p>
     <p><strong>哪些计算可以并行？</strong> 第二轮起草器依次执行三层，每层同时处理四条分支的所有位置。最后一层经过 RMSNorm 后直接接入共享 LM head。Markov 解码从最后一个保留的 token（这里是“D2”）开始，切点为 0 时从锚点开始。第二轮起草器的三层主干只需一次前向计算。</p>
-    <p>每条新后缀接回各自的固定前缀，就得到一份修复草稿 <i>D₂</i>。目标模型一次验证完整首轮草稿和选中的修复前缀。要还原开头例子中的整句话，第二轮起草器既能把“are”改为“is”，也能把同样被遮住的“good”写回来。</p>
+    <p>每条新后缀接回各自的固定前缀，就得到一份修复草稿 <i>D₂</i>。借助 SpecInfer<sup class="ref"><a id="cite-specinfer" href="#ref-specinfer" aria-label="参考文献 14 · SpecInfer: Accelerating Generative Large Language Model Serving with Tree-based Speculative Inference and Verification">[14]</a></sup> 等工作中的树形验证，目标模型一次就能验证完整首轮草稿和选中的修复前缀。要还原开头例子中的整句话，第二轮起草器既能把“are”改为“is”，也能把同样被遮住的“good”写回来。</p>
   </div>
 </section>
 <section class="wrap" id="training">
@@ -156,7 +159,7 @@
     <p class="kicker">04 · 选择重起草位置</p>
     <h2>四条分支分别从哪里重起草？</h2>
     <p>例句中的首错是位置 3 的“<strong>are</strong>”。从位置 2 提前起草，第二轮仍有机会写出“D2 is”。如果晚一步，从位置 4 开始，“are”就已经留在固定前缀里了。后缀写得再好，这条分支也无法通过位置 3 的验证。</p>
-    <p><a href="#ref-loop">D-Loop</a> 在选取四个切点时，直接挑出最可能出现首错的四个位置。下式的分数估计的是前面的 token 全部通过、恰好在位置 <i>i</i> 首次出错的可能性。</p>
+    <p>D²SD<sup class="ref"><a id="cite-d2sd" href="#ref-d2sd" aria-label="参考文献 15 · D²SD: Accelerating Speculative Decoding with Dual Diffusion Draft Models">[15]</a></sup> 用独立的第二个起草器重写后缀，D-Loop<sup class="ref"><a id="cite-loop" href="#ref-loop" aria-label="参考文献 16 · D-Loop: Looped Diffusion Drafting for Speculative Decoding">[16]</a></sup> 则再次运行同一个起草器。两者都用下式估计前面的 token 全部通过、恰好在位置 <i>i</i> 首次出错的可能性。选择四个切点时，D-Loop 直接取分数最高的四个位置。</p>
     <p class="math">s<sub>i</sub> = (1 − p<sub>i</sub>) ∏<sub>j &lt; i</sub> p<sub>j</sub></p>
     <p><strong class="blue">前两个切点。</strong> 沿用 D-Loop 的首错分数，在位置 0–7 中选出得分最高的两个位置。</p>
     <p><strong class="violet">另外两个切点。</strong> 考虑到提前起草也能修复错误，我们按训练时的切点采样规则分摊首错分数。以下图的初始值为例，位置 3 的首错分数约为 66.6%，切点 1、2、3 各分得 22.2 个百分点。</p>
@@ -178,7 +181,8 @@
   <div class="copy">
     <p class="kicker">05 · 分配验证预算</p>
     <h2>32 个位置，留给哪些节点？</h2>
-    <p>我们先<strong>完整保留首轮草稿</strong>。锚点和 16 个草稿 token 占去 17 个位置，还能送验 <strong>15 个修复节点</strong>。把四条修复分支接到同一棵树上，只要从起点到当前 token 的前缀完全相同，就只占一个位置。</p>
+    <p>EAGLE-2<sup class="ref"><a id="cite-eagle2" href="#ref-eagle2" aria-label="参考文献 17 · EAGLE-2: Faster Inference of Language Models with Dynamic Draft Trees">[17]</a></sup> 根据当前上下文的置信度动态构树。DDTree<sup class="ref"><a id="cite-ddtree" href="#ref-ddtree" aria-label="参考文献 18 · Accelerating Speculative Decoding with Block Diffusion Draft Trees">[18]</a></sup> 用整块草稿中各位置的候选词概率构树。PCTree<sup class="ref"><a id="cite-pctree" href="#ref-pctree" aria-label="参考文献 19 · From Chains to Trees: Parent-Conditioned Drafting for Semi-Autoregressive Speculative Decoding">[19]</a></sup> 用 DSpark 的 Markov 头为每个父节点的候选后继打分，TreeSpark<sup class="ref"><a id="cite-treespark" href="#ref-treespark" aria-label="参考文献 20 · TreeSpark: Learning to Draft the Trees You Verify for Speculative Decoding">[20]</a></sup> 还将树的扩展与剪枝过程纳入训练。</p>
+    <p>R2-D2 的候选来自四条修复分支。我们先<strong>完整保留首轮草稿</strong>。锚点和 16 个草稿 token 占去 17 个位置，还能送验 <strong>15 个修复节点</strong>。把四条修复分支接到同一棵树上，只要从起点到当前 token 的前缀完全相同，就只占一个位置。</p>
     <p>一个节点能被接收，前面的 token 也得全部通过。例如，要接收“R2 - D2 is good”里的“good”，目标模型必须先接受“R2 - D2 is”。所以我们给<strong>整段前缀</strong>打分。</p>
     <p>我们分别用五条路径给出的概率，从起点一路乘到候选节点，再对五个得分加权平均。图中每条路径各占 20%。得分越高，整段前缀就越有希望被接收。我们选出得分最高的 15 个修复节点，连同完整的首轮草稿一次送验。</p>
   </div>
@@ -213,22 +217,49 @@
     <figcaption>选中数据集以比较各方案。每个视图中所有条形使用相同标尺。两项耗时指标均越低越好。</figcaption>
   </figure>
 </section>
-<section class="wrap" id="citation"><div class="copy">
+<section class="wrap" id="references"><div class="copy">
   <h2>参考文献</h2>
-  <ol class="refs">
-    <li id="ref-sampling"><a href="https://arxiv.org/abs/2211.17192">Fast Inference from Transformers via Speculative Decoding</a></li>
-    <li id="ref-lrd"><a href="https://arxiv.org/abs/2510.11052">Latent Refinement Decoding: Enhancing Diffusion-Based Language Models by Refining Belief States</a></li>
-    <li id="ref-dspark"><a href="https://arxiv.org/abs/2607.05147">DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation</a></li>
-    <li id="ref-loop"><a href="https://arxiv.org/abs/2610.06011">D-Loop: Looped Diffusion Drafting for Speculative Decoding</a></li>
-    <li><a href="https://arxiv.org/abs/2604.12989">Accelerating Speculative Decoding with Block Diffusion Draft Trees</a></li>
+  <ol class="refs" role="list">
+    <li id="ref-sampling"><a class="ref-no" href="#cite-sampling" aria-label="返回正文引用 1">[1]</a><span lang="en">Leviathan, Kalman &amp; Matias (2022). Fast Inference from Transformers via Speculative Decoding. <a class="paper" href="https://arxiv.org/abs/2211.17192">arXiv:2211.17192</a></span></li>
+    <li id="ref-specsampling"><a class="ref-no" href="#cite-specsampling" aria-label="返回正文引用 2">[2]</a><span lang="en">C. Chen et al. (2023). Accelerating Large Language Model Decoding with Speculative Sampling. <a class="paper" href="https://arxiv.org/abs/2302.01318">arXiv:2302.01318</a></span></li>
+    <li id="ref-dflash"><a class="ref-no" href="#cite-dflash" aria-label="返回正文引用 3">[3]</a><span lang="en">J. Chen, Liang &amp; Liu (2026). DFlash: Block Diffusion for Flash Speculative Decoding. <a class="paper" href="https://arxiv.org/abs/2602.06036">arXiv:2602.06036</a></span></li>
+    <li id="ref-dspark"><a class="ref-no" href="#cite-dspark" aria-label="返回正文引用 4">[4]</a><span lang="en">Cheng et al. (2026). DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation. <a class="paper" href="https://arxiv.org/abs/2607.05147">arXiv:2607.05147</a></span></li>
+    <li id="ref-lrd"><a class="ref-no" href="#cite-lrd" aria-label="返回正文引用 5">[5]</a><span lang="en">Zhu et al. (2025). Latent Refinement Decoding: Enhancing Diffusion-Based Language Models by Refining Belief States. <a class="paper" href="https://arxiv.org/abs/2510.11052">arXiv:2510.11052</a></span></li>
+    <li id="ref-softmask"><a class="ref-no" href="#cite-softmask" aria-label="返回正文引用 6">[6]</a><span lang="en">Hersche et al. (2025). Soft-Masked Diffusion Language Models. <a class="paper" href="https://arxiv.org/abs/2510.17206">arXiv:2510.17206</a></span></li>
+    <li id="ref-rcd"><a class="ref-no" href="#cite-rcd" aria-label="返回正文引用 7">[7]</a><span lang="en">Hu et al. (2026). Residual Context Diffusion Language Models. <a class="paper" href="https://arxiv.org/abs/2601.22954">arXiv:2601.22954</a></span></li>
+    <li id="ref-loopholing"><a class="ref-no" href="#cite-loopholing" aria-label="返回正文引用 8">[8]</a><span lang="en">Jo et al. (2025). Loopholing Discrete Diffusion: Deterministic Bypass of the Sampling Wall. <a class="paper" href="https://arxiv.org/abs/2510.19304">arXiv:2510.19304</a></span></li>
+    <li id="ref-relay"><a class="ref-no" href="#cite-relay" aria-label="返回正文引用 9">[9]</a><span lang="en">Rozonoyer et al. (2026). Learned Relay Representations for Forward-Thinking Discrete Diffusion Models. <a class="paper" href="https://arxiv.org/abs/2605.22967">arXiv:2605.22967</a></span></li>
+    <li id="ref-rope"><a class="ref-no" href="#cite-rope" aria-label="返回正文引用 10">[10]</a><span lang="en">Su et al. (2021). RoFormer: Enhanced Transformer with Rotary Position Embedding. <a class="paper" href="https://arxiv.org/abs/2104.09864">arXiv:2104.09864</a></span></li>
+    <li id="ref-xpress"><a class="ref-no" href="#cite-xpress" aria-label="返回正文引用 11">[11]</a><span lang="en">Wang et al. (2026). XPress: Parallel Refinement for Diffusion Drafters in Speculative Decoding. <a class="paper" href="https://arxiv.org/abs/2608.02438">arXiv:2608.02438</a></span></li>
+    <li id="ref-jetspec"><a class="ref-no" href="#cite-jetspec" aria-label="返回正文引用 12">[12]</a><span lang="en">Hu et al. (2026). JetSpec: Breaking the Scaling Ceiling of Speculative Decoding with Parallel Tree Drafting. <a class="paper" href="https://arxiv.org/abs/2606.18394">arXiv:2606.18394</a></span></li>
+    <li id="ref-jetspecpp"><a class="ref-no" href="#cite-jetspecpp" aria-label="返回正文引用 13">[13]</a><span lang="en">Feng et al. (2026). JetSpec++: Foresight Parallel Drafting with Self Refinements. <a class="paper" href="https://arxiv.org/abs/2610.19792">arXiv:2610.19792</a></span></li>
+    <li id="ref-specinfer"><a class="ref-no" href="#cite-specinfer" aria-label="返回正文引用 14">[14]</a><span lang="en">Miao et al. (2023). SpecInfer: Accelerating Generative Large Language Model Serving with Tree-based Speculative Inference and Verification. <a class="paper" href="https://arxiv.org/abs/2305.09781">arXiv:2305.09781</a></span></li>
+    <li id="ref-d2sd"><a class="ref-no" href="#cite-d2sd" aria-label="返回正文引用 15">[15]</a><span lang="en">Zhang et al. (2026). D²SD: Accelerating Speculative Decoding with Dual Diffusion Draft Models. <a class="paper" href="https://arxiv.org/abs/2606.04446">arXiv:2606.04446</a></span></li>
+    <li id="ref-loop"><a class="ref-no" href="#cite-loop" aria-label="返回正文引用 16">[16]</a><span lang="en">K. Chen et al. (2026). D-Loop: Looped Diffusion Drafting for Speculative Decoding. <a class="paper" href="https://arxiv.org/abs/2610.06011">arXiv:2610.06011</a></span></li>
+    <li id="ref-eagle2"><a class="ref-no" href="#cite-eagle2" aria-label="返回正文引用 17">[17]</a><span lang="en">Li et al. (2024). EAGLE-2: Faster Inference of Language Models with Dynamic Draft Trees. <a class="paper" href="https://arxiv.org/abs/2406.16858">arXiv:2406.16858</a></span></li>
+    <li id="ref-ddtree"><a class="ref-no" href="#cite-ddtree" aria-label="返回正文引用 18">[18]</a><span lang="en">Ringel &amp; Romano (2026). Accelerating Speculative Decoding with Block Diffusion Draft Trees. <a class="paper" href="https://arxiv.org/abs/2604.12989">arXiv:2604.12989</a></span></li>
+    <li id="ref-pctree"><a class="ref-no" href="#cite-pctree" aria-label="返回正文引用 19">[19]</a><span lang="en">Li et al. (2026). From Chains to Trees: Parent-Conditioned Drafting for Semi-Autoregressive Speculative Decoding. <a class="paper" href="https://arxiv.org/abs/2608.02123">arXiv:2608.02123</a></span></li>
+    <li id="ref-treespark"><a class="ref-no" href="#cite-treespark" aria-label="返回正文引用 20">[20]</a><span lang="en">Zhao et al. (2026). TreeSpark: Learning to Draft the Trees You Verify for Speculative Decoding. <a class="paper" href="https://arxiv.org/abs/2610.20175">arXiv:2610.20175</a></span></li>
   </ol>
-  <div class="toolbar"><h3>BibTeX · 项目网页</h3><button id="copy" class="text-button">复制</button></div>
-  <pre id="bib">@misc{r2d2,
-  title = {Remask Tokens, Reuse States: Double Drafting with Confidence-Weighted Fusion for Speculative Decoding Acceleration},
+</div></section>
+<section class="wrap" id="citation"><div class="copy">
+  <p class="kicker">引用</p>
+  <h2>BibTeX</h2>
+  <div class="bib-card">
+    <div class="bib-bar">
+      <span>BibTeX 条目</span>
+      <button id="copy" class="text-button" type="button" aria-label="复制 BibTeX 引用">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 3a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v6a1 1 0 0 0 1 1"/></svg>
+        <span id="copy-label" aria-live="polite">复制</span>
+      </button>
+    </div>
+    <pre id="bib" lang="en">@misc{wei2026remask,
+  title  = {{Remask Tokens, Reuse States: Double Drafting with Confidence-Weighted Fusion for Speculative Decoding Acceleration}},
   author = {Wei, Linye and Hong, Puyang and Li, Meng},
-  howpublished = {Project page},
-  url = {https://linyewei526.github.io/blog/r2-d2/}
+  year   = {2026},
+  url    = {https://linyewei526.github.io/blog/r2-d2/}
 }</pre>
+  </div>
 </div></section>
 </main>
 <footer class="wide"><a href="../../">← Academic Blog</a><a href="#top">回到顶部 ↑</a></footer>
