@@ -17,7 +17,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
   <link rel="icon" href="assets/figures/logo.svg">
-  <link rel="stylesheet" href="assets/css/site.css?v=training2">
+  <link rel="stylesheet" href="assets/css/site.css?v=readthrough">
   <link rel="stylesheet" href="assets/css/pipeline.css?v=story1">
   <script defer src="assets/data/results.js"></script>
   <script defer src="assets/js/page.js?v=sentence2"></script>
@@ -143,12 +143,11 @@
     <h2>Why practice starting before the first error?</h2>
     <p>During training, we compare the first draft with the ground truth token by token. We find the first mismatch <i>k</i>, then sample a cut <i>b</i> <strong>at or before that mismatch</strong>. The second drafter regenerates the suffix from the cut.</p>
     <p>Counting from zero, the first mistake in our example is “<strong>are</strong>” at position 3. If we draw position 2, we also mask “<strong>D2</strong>”, which was correct. The second drafter has to reproduce “D2” and change “are” to “<strong>is</strong>”. This gives it practice preserving correct tokens when the cut falls early.</p>
-    <details><summary>Cut sampling, initialization and training loss</summary>
-      <p>If <i>k = 0</i>, we set <i>b = 0</i>. Otherwise we sample uniformly from 1 through <i>k</i>, inclusive. For a first error at position 3, cuts 1, 2 and 3 are equally likely.</p>
-      <p>We freeze the first drafter and initialize the second with copies of its layers 1, 3 and 5 and its final normalization. The mask projection starts as the identity.</p>
-      <p>We supervise only the suffix from the cut onward. We use DSpark’s mix of cross-entropy and distribution L1 loss, averaging over positions with weights that decay exponentially from the cut. The first error gets no extra weight.</p>
-      <div class="math">ℓ<sub>i</sub> = 0.1 CE<sub>i</sub> + 0.9 ‖q<sub>i</sub> − p<sub>target,i</sub>‖₁ <br>w<sub>i</sub> = exp(−(i − b) / 4), &nbsp; i ≥ b</div>
-    </details>
+    <h3>Cut sampling, initialization and training loss</h3>
+    <p>If <i>k = 0</i>, we set <i>b = 0</i>. Otherwise we sample uniformly from 1 through <i>k</i>, inclusive. For a first error at position 3, cuts 1, 2 and 3 are equally likely.</p>
+    <p>We freeze the first drafter and initialize the second with copies of its layers 1, 3 and 5 and its final normalization. The mask projection starts as the identity.</p>
+    <p>We supervise only the suffix from the cut onward. We use DSpark’s mix of cross-entropy and distribution L1 loss, averaging over positions with weights that decay exponentially from the cut. The first error gets no extra weight.</p>
+    <div class="math">ℓ<sub>i</sub> = 0.1 CE<sub>i</sub> + 0.9 ‖q<sub>i</sub> − p<sub>target,i</sub>‖₁ <br>w<sub>i</sub> = exp(−(i − b) / 4), &nbsp; i ≥ b</div>
     <p>At inference time we have no ground truth. How do we choose a cut before the target has verified the draft?</p>
   </div>
 </section>
@@ -171,11 +170,10 @@
   <div class="copy">
     <h3>From likely errors to useful cuts</h3>
     <p>A repair can start before the mistake. In training, if the first error is at position 7, each cut from 1 through 7 is equally likely. So a score of 0.35 at 7 contributes 0.05 to each of those cuts. We repeat this for every possible first error, assign position 0 its own mass, and normalize. The purple bars show the resulting weights.</p>
-    <details><summary>How we compare the remaining 91 pairs</summary>
-      <p>We use the product of First probabilities between two cuts as a proxy for similarity. Crossing two positions with probabilities 0.99 and 0.98 gives 0.9702. Replace 0.98 with 0.40 and it drops to 0.396. No target verdict enters the calculation.</p>
-      <div class="math">K(a,b) = ∏<sub>min(a,b) ≤ j &lt; max(a,b)</sub> p<sub>j</sub></div>
-      <p>Let <i>w</i> be the normalized training-derived weights and <i>m = K w</i>. Each pair of the remaining 14 positions completes a set <i>S</i> of four. We maximize <i>m<sub>S</sub>ᵀ K<sub>SS</sub>⁻¹ m<sub>S</sub></i>, the reduction in uncertainty about the weighted average under this covariance model. A redundant cut adds little. Ties favor a larger sum of first-error scores.</p>
-    </details>
+    <h3>How we compare the remaining 91 pairs</h3>
+    <p>We use the product of First probabilities between two cuts as a proxy for similarity. Crossing two positions with probabilities 0.99 and 0.98 gives 0.9702. Replace 0.98 with 0.40 and it drops to 0.396. No target verdict enters the calculation.</p>
+    <div class="math">K(a,b) = ∏<sub>min(a,b) ≤ j &lt; max(a,b)</sub> p<sub>j</sub></div>
+    <p>Let <i>w</i> be the normalized training-derived weights and <i>m = K w</i>. Each pair of the remaining 14 positions completes a set <i>S</i> of four. We maximize <i>m<sub>S</sub>ᵀ K<sub>SS</sub>⁻¹ m<sub>S</sub></i>, the reduction in uncertainty about the weighted average under this covariance model. A redundant cut adds little. Ties favor a larger sum of first-error scores.</p>
     <p>Four cuts give us four chances to repair the draft, but each can add work for the target. If we verify every suffix in full, the extra time can cancel the gain from accepting more tokens.</p>
   </div>
 </section>
@@ -200,15 +198,13 @@
     <h3>Score the route to a token</h3>
     <p>A token with probability 0.95 after a prefix of probability 0.10 has a path score of only 0.095 under that view. A less confident token at 0.60 following a prefix at 0.80 scores 0.48. The second path has the better chance of being useful.</p>
     <p>Each of the five drafts provides a view of a candidate path. We multiply probabilities <b>along the path within each view</b>, then average the five products. We keep the highest scoring additional prefixes that fit. Every retained node has its ancestors, so the target can use a tree attention mask to verify all retained paths at once.</p>
-    <details><summary>From five views to a 24- or 32-row pass</summary>
-      <p>A view can score an edge when it has the same immediate predecessor token. A repair view must also cover that position and agree with the path up to its own cut. Missing scores use the mean across compatible views for that edge. Sharing a local Markov score never merges two target contexts.</p>
-      <p>For each view we sum the prefix scores of the eight extra nodes and subtract 1.5% of the predicted progress of the smaller tree. This is a decision threshold. We choose 32 rows if the largest possible gain exceeds the magnitude of the largest possible loss. Otherwise we keep 24.</p>
-      <div id="budget-votes"></div>
-    </details>
-    <details><summary>What changes at temperature 1?</summary>
-      <p>Greedy verification follows the target’s highest-scoring token at each prefix. At temperature 1, both drafters sample. Each repair uses the first draft’s actual sampled prefix. We assign one legal successor to each shared node so two branches cannot draw different outcomes for the same history.</p>
-      <p>Along the original path we retain DSpark’s <a href="#ref-sampling">probability-ratio test</a> and its residual draw on rejection. At repair-only prefixes we sample from the target. Every submitted branch is compared with the same successor table. We take the longest continuous match and the target’s next token.</p>
-    </details>
+    <h3>From five views to a 24- or 32-row pass</h3>
+    <p>A view can score an edge when it has the same immediate predecessor token. A repair view must also cover that position and agree with the path up to its own cut. Missing scores use the mean across compatible views for that edge. Sharing a local Markov score never merges two target contexts.</p>
+    <p>For each view we sum the prefix scores of the eight extra nodes and subtract 1.5% of the predicted progress of the smaller tree. This is a decision threshold. We choose 32 rows if the largest possible gain exceeds the magnitude of the largest possible loss. Otherwise we keep 24.</p>
+    <div id="budget-votes"></div>
+    <h3>What changes at temperature 1?</h3>
+    <p>Greedy verification follows the target’s highest-scoring token at each prefix. At temperature 1, both drafters sample. Each repair uses the first draft’s actual sampled prefix. We assign one legal successor to each shared node so two branches cannot draw different outcomes for the same history.</p>
+    <p>Along the original path we retain DSpark’s <a href="#ref-sampling">probability-ratio test</a> and its residual draw on rejection. At repair-only prefixes we sample from the target. Every submitted branch is compared with the same successor table. We take the longest continuous match and the target’s next token.</p>
     <p>The target can now verify a bounded set of prefixes in one pass. The remaining question is whether the extra tokens we accept outweigh the time spent drafting and verifying them.</p>
   </div>
 </section>
@@ -233,10 +229,12 @@
     <div id="chart"></div>
     <div id="result-note" aria-live="polite"></div>
     <figcaption>Select a benchmark to compare all methods. The bars use the same scale in each view. Lower is better for both latency metrics.</figcaption>
-    <details id="raw"><summary>Full measurements and D-Loop reference</summary>
+  </figure>
+  <figure class="panel" id="raw">
+    <div class="toolbar"><h3>Full measurements and D-Loop reference</h3><div class="segments temps"><button>Greedy</button><button>T = 1</button></div></div>
     <div id="data-table" tabindex="0" role="region" aria-label="Benchmark table"></div>
-    <p><a href="#ref-loop">D-Loop</a> acceptance lengths come from the paper’s Table 3. The paper uses its own setup and has no Arena-Hard entry. A slash marks unavailable comparisons. <b>R2-D2 + D-Loop cuts</b> uses our two drafters with the four highest first-error scores across the block, verifying all five paths. It is a separate experiment.</p></details>
     <a class="download" href="assets/data/results.csv" download="R2-D2-Qwen3-4B.csv">Download measured results (CSV) ↓</a>
+    <figcaption><a href="#ref-loop">D-Loop</a> acceptance lengths come from the paper’s Table 3. The paper uses its own setup and has no Arena-Hard entry. A slash marks unavailable comparisons. <b>R2-D2 + D-Loop cuts</b> uses our two drafters with the four highest first-error scores across the block, verifying all five paths. It is a separate experiment.</figcaption>
   </figure>
   <div class="copy">
     <h3>How we measured speed</h3>

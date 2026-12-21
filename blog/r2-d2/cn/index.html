@@ -17,7 +17,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
   <link rel="icon" href="../assets/figures/logo.svg">
-  <link rel="stylesheet" href="../assets/css/site.css?v=training2">
+  <link rel="stylesheet" href="../assets/css/site.css?v=readthrough">
   <link rel="stylesheet" href="../assets/css/pipeline.css?v=story1">
   <script defer src="../assets/data/results.js"></script>
   <script defer src="../assets/js/page.js?v=sentence2"></script>
@@ -143,12 +143,11 @@
     <h2>为什么要让模型提前重起草？</h2>
     <p>训练时，我们将首轮草稿与参考答案逐个 token 对照，找到首错位置 <i>k</i>。然后在<strong>首错处或它之前</strong>随机选一个切点 <i>b</i>，让第二轮起草器从这里重新生成后缀。</p>
     <p>以开头的句子为例，从 0 开始计数，首错是位置 3 的“<strong>are</strong>”。如果抽到位置 2，就连前面正确的“<strong>D2</strong>”也会被遮住。第二轮既要把“D2”原样写回来，又要把“are”改成“<strong>is</strong>”。这样，模型在学习修正错误的同时，也学会了在切点偏早时保留正确的内容。</p>
-    <details><summary>切点采样、权重初始化与训练损失</summary>
-      <p>若 <i>k = 0</i>，则 <i>b = 0</i>。否则，从 1 到 <i>k</i> 均匀采样，包含 <i>k</i> 本身。例如首错在位置 3 时，切点 1、2、3 的概率各为三分之一。</p>
-      <p>训练时冻结首轮起草器，复制它的第 1、3、5 层和最终归一化层来初始化第二轮起草器。MASK 投影从单位矩阵开始。</p>
-      <p>只监督从切点开始的后缀。沿用 DSpark 的交叉熵和概率分布 L1 损失，从切点开始按位置指数衰减，再对各位置的损失取加权平均。首错处没有额外加权。</p>
-      <div class="math">ℓ<sub>i</sub> = 0.1 CE<sub>i</sub> + 0.9 ‖q<sub>i</sub> − p<sub>target,i</sub>‖₁ <br>w<sub>i</sub> = exp(−(i − b) / 4), &nbsp; i ≥ b</div>
-    </details>
+    <h3>切点采样、权重初始化与训练损失</h3>
+    <p>若 <i>k = 0</i>，则 <i>b = 0</i>。否则，从 1 到 <i>k</i> 均匀采样，包含 <i>k</i> 本身。例如首错在位置 3 时，切点 1、2、3 的概率各为三分之一。</p>
+    <p>训练时冻结首轮起草器，复制它的第 1、3、5 层和最终归一化层来初始化第二轮起草器。MASK 投影从单位矩阵开始。</p>
+    <p>只监督从切点开始的后缀。沿用 DSpark 的交叉熵和概率分布 L1 损失，从切点开始按位置指数衰减，再对各位置的损失取加权平均。首错处没有额外加权。</p>
+    <div class="math">ℓ<sub>i</sub> = 0.1 CE<sub>i</sub> + 0.9 ‖q<sub>i</sub> − p<sub>target,i</sub>‖₁ <br>w<sub>i</sub> = exp(−(i − b) / 4), &nbsp; i ≥ b</div>
     <p>推理时没有参考答案。目标模型验证草稿之前，我们该如何选择切点？</p>
   </div>
 </section>
@@ -171,11 +170,10 @@
   <div class="copy">
     <h3>从可能的首错推到有用的切点</h3>
     <p>重起草可以提前开始。训练时若首错在位置 7，切点 1 到 7 等可能。因此位置 7 的首错分数若为 0.35，就给这七个切点各贡献 0.05。对所有可能的首错做同样的分摊，位置 0 的质量只留给自身，最后归一化。图中紫色柱表示得到的切点权重。</p>
-    <details><summary>剩余的 91 对候选怎样比较？</summary>
-      <p>我们用两个切点之间的 First 概率连乘近似两种条件前缀的相似性。跨过概率为 0.99 和 0.98 的两处，相似度为 0.9702。如果把 0.98 换成 0.40，相似度就降到 0.396。这里没有使用目标模型的验证结果。</p>
-      <div class="math">K(a,b) = ∏<sub>min(a,b) ≤ j &lt; max(a,b)</sub> p<sub>j</sub></div>
-      <p>记归一化后的权重为 <i>w</i>，令 <i>m = K w</i>。从剩余 14 个位置任选两点，补全四点集合 <i>S</i>。最大化 <i>m<sub>S</sub>ᵀ K<sub>SS</sub>⁻¹ m<sub>S</sub></i>，即在该协方差模型下，四点对加权平均的不确定性削减量。高度重复的切点贡献较小。得分并列时，优先选择首错分数总和较高的集合。</p>
-    </details>
+    <h3>剩余的 91 对候选怎样比较？</h3>
+    <p>我们用两个切点之间的 First 概率连乘近似两种条件前缀的相似性。跨过概率为 0.99 和 0.98 的两处，相似度为 0.9702。如果把 0.98 换成 0.40，相似度就降到 0.396。这里没有使用目标模型的验证结果。</p>
+    <div class="math">K(a,b) = ∏<sub>min(a,b) ≤ j &lt; max(a,b)</sub> p<sub>j</sub></div>
+    <p>记归一化后的权重为 <i>w</i>，令 <i>m = K w</i>。从剩余 14 个位置任选两点，补全四点集合 <i>S</i>。最大化 <i>m<sub>S</sub>ᵀ K<sub>SS</sub>⁻¹ m<sub>S</sub></i>，即在该协方差模型下，四点对加权平均的不确定性削减量。高度重复的切点贡献较小。得分并列时，优先选择首错分数总和较高的集合。</p>
     <p>四个切点给了我们四次修复机会，也给目标模型带来了额外工作。如果把每一条后缀都完整送验，多接收几个 token 省下的时间可能又花在验证上。</p>
   </div>
 </section>
@@ -200,15 +198,13 @@
     <h3>看抵达节点的整条路径</h3>
     <p>一个 token 的概率即使高达 0.95，如果它的前缀概率只有 0.10，这个视角下整条路径的得分也只有 0.095。另一个 token 的概率为 0.60，前缀概率为 0.80，整条路径就能得到 0.48。后者更可能被用到。</p>
     <p>每份草稿都为候选路径提供一个视角。我们先<b>在每个视角内部沿路径连乘</b>，再对五个乘积求平均。按得分选取预算内的额外前缀，每个入选节点的祖先都在树中。目标模型用树形注意力掩码，在一次前向中验证所有保留路径。</p>
-    <details><summary>五个视角怎样决定用 24 行还是 32 行？</summary>
-      <p>一个视角要给某条边打分，前一个 token 必须相同。修复视角还要覆盖这一位置，且切点之前的内容必须与候选路径一致。缺失值用该边上可用视角的均值填充。复用局部 Markov 分数不会合并不同的目标模型上下文。</p>
-      <p>每个视角先把新增八个节点的前缀得分相加，再扣除小树预计推进量的 1.5%，作为扩容的决策门槛。若五个视角中最大的可能收益超过最大的可能损失，就选 32 行，否则选 24 行。</p>
-      <div id="budget-votes"></div>
-    </details>
-    <details><summary>温度为 1 时怎样验收？</summary>
-      <p>贪心验证时，每个前缀沿目标模型最高分的 token 前进。温度为 1 时，两轮起草都采样，修复分支读取第一轮实际采出的前缀。每个共享节点只产生一个合法后继，避免相同历史得到不同的验证结果。</p>
-      <p>原草稿路径沿用 DSpark 的<a href="#ref-sampling">概率比验收</a>，拒绝时从剩余分布抽样。修复分支独有的前缀直接从目标分布抽样。所有提交的分支都对照同一份后继表，采纳最长连续匹配及目标模型的下一个 token。</p>
-    </details>
+    <h3>五个视角怎样决定用 24 行还是 32 行？</h3>
+    <p>一个视角要给某条边打分，前一个 token 必须相同。修复视角还要覆盖这一位置，且切点之前的内容必须与候选路径一致。缺失值用该边上可用视角的均值填充。复用局部 Markov 分数不会合并不同的目标模型上下文。</p>
+    <p>每个视角先把新增八个节点的前缀得分相加，再扣除小树预计推进量的 1.5%，作为扩容的决策门槛。若五个视角中最大的可能收益超过最大的可能损失，就选 32 行，否则选 24 行。</p>
+    <div id="budget-votes"></div>
+    <h3>温度为 1 时怎样验收？</h3>
+    <p>贪心验证时，每个前缀沿目标模型最高分的 token 前进。温度为 1 时，两轮起草都采样，修复分支读取第一轮实际采出的前缀。每个共享节点只产生一个合法后继，避免相同历史得到不同的验证结果。</p>
+    <p>原草稿路径沿用 DSpark 的<a href="#ref-sampling">概率比验收</a>，拒绝时从剩余分布抽样。修复分支独有的前缀直接从目标分布抽样。所有提交的分支都对照同一份后继表，采纳最长连续匹配及目标模型的下一个 token。</p>
     <p>这样，目标模型一次前向就能验证预算内的所有前缀。最终要看的是，多接收的 token 能否抵消额外起草和验证的时间，让每个输出 token 的耗时真正下降。</p>
   </div>
 </section>
@@ -233,10 +229,12 @@
     <div id="chart"></div>
     <div id="result-note" aria-live="polite"></div>
     <figcaption>选中数据集以比较各方案。每个视图中所有条形使用相同标尺。两项耗时指标均越低越好。</figcaption>
-    <details id="raw"><summary>完整实测数值与 D-Loop 文献参考</summary>
+  </figure>
+  <figure class="panel" id="raw">
+    <div class="toolbar"><h3>完整实测数值与 D-Loop 文献参考</h3><div class="segments temps"><button>贪心</button><button>T = 1</button></div></div>
     <div id="data-table" tabindex="0" role="region" aria-label="实验数据表"></div>
-    <p><a href="#ref-loop">D-Loop</a> 的接受长度来自论文表 3，实验设置独立，未包含 Arena-Hard。斜杠表示没有可比数据。<b>R2-D2 + D-Loop 切点</b> 是我们独立实测的对照，使用本项目两个起草器，在全块取首错得分最高的四点，验证全部五条路径。</p></details>
     <a class="download" href="../assets/data/results.csv" download="R2-D2-Qwen3-4B.csv">下载实测结果 (CSV) ↓</a>
+    <figcaption><a href="#ref-loop">D-Loop</a> 的接受长度来自论文表 3，实验设置独立，未包含 Arena-Hard。斜杠表示没有可比数据。<b>R2-D2 + D-Loop 切点</b> 是我们独立实测的对照，使用本项目两个起草器，在全块取首错得分最高的四点，验证全部五条路径。</figcaption>
   </figure>
   <div class="copy">
     <h3>测评口径</h3>

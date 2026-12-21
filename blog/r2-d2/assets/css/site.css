@@ -17,13 +17,13 @@
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:84px;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif}
 body{margin:0;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased}
-button,a,input,summary{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-button,input,summary{cursor:pointer}
+button,a,input{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button,input{cursor:pointer}
 button,a{font:inherit;letter-spacing:inherit;color:inherit}
 button{padding:0;border:0;background:none}
 a{color:var(--blue);text-decoration:none}
 a:hover{text-decoration:underline}
-button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+button:focus-visible,a:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
 a,button{transition:background .2s,color .2s,box-shadow .2s}
 button:active{scale:.98}
 h1,h2,h3,p,figure,ol{margin:0}
@@ -71,12 +71,8 @@ h1 span{display:block;background:linear-gradient(104deg,#337efa 29%,#7157e1 72%)
 h2{font-size:clamp(30px,3vw,40px);line-height:1.1;letter-spacing:-.036em;text-wrap:balance}
 h3{font-size:23px;line-height:1.2;letter-spacing:-.026em}
 .copy .kicker{font-size:15px;color:var(--blue);margin:0 0 10px;font-weight:600}
-.copy details,figure details{font-size:16px;border-top:1px solid var(--line);margin:28px auto 0;padding-top:17px;line-height:1.58;color:var(--muted)}
-details+details{margin-top:17px!important}
-summary{font-weight:550;color:var(--blue);list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:center}
-summary::-webkit-details-marker{display:none}
-summary:after{content:'+';font-size:21px;line-height:1}
-details[open]>summary:after{content:'−'}
+.copy > h3:not(:first-child){margin-top:32px}
+.copy > h3{line-height:1.3;text-wrap:balance}
 .math,.equations{font-family:"Times New Roman",serif;font-style:italic;font-size:23px;text-align:center}
 .equations{display:flex;align-items:center;justify-content:center;gap:10px;margin:27px auto}
 .equations>div{border-left:2px solid var(--line);padding:0 0 0 16px}
@@ -240,7 +236,7 @@ output{font:600 15px var(--mono);color:var(--blue)}
 .cut-facts{margin-top:16px;line-height:1.6}
 .cut-facts small{font-size:14px}
 /* Branches and evaluation */
-.tree-scroll,#data-table{overflow-x:auto;overscroll-behavior-inline:contain}
+.tree-scroll{overflow-x:auto;overscroll-behavior-inline:contain}
 #tree-art{position:relative;isolation:isolate;container-type:inline-size;aspect-ratio:850/250;margin:2px 0}
 #tree-art svg{pointer-events:none;width:100%;height:100%;overflow:visible}
 .node{position:absolute;border-radius:14px;display:grid;place-items:center;padding:0 5px;min-width:2.6cqi;height:27px;background:var(--sky);color:var(--blue);box-shadow:inset 0 0 0 1px currentColor;font-size:clamp(10px,1.29cqi,12px);font-weight:600;letter-spacing:-.015em}
@@ -284,14 +280,32 @@ output{font:600 15px var(--mono);color:var(--blue)}
 .bars i{transform-origin:left;animation:enter .4s}
 #result-note{font-size:14px;color:var(--muted);margin:16px 0;line-height:1.8}
 #result-note>b:first-child{color:var(--ink)}
-#result-panel details{font-size:14px}
-.download{display:inline-flex;align-items:center;margin-top:18px}
-#data-table{max-height:485px;margin:18px 0}
+.download{display:inline-flex;align-items:center}
+#data-table{margin:18px 0}
 table{border-spacing:0;width:100%;font-size:14px;white-space:nowrap}
 th,td{padding:6px 10px;text-align:right}
 th{font-weight:550;text-align:left;color:var(--ink)}
 th[scope=rowgroup]{vertical-align:top}
-thead th{position:sticky;top:0;background:var(--tile)}
+thead{position:sticky;top:65px;z-index:1;background:var(--tile);box-shadow:0 1px var(--line)}
+@media(max-width:920px){thead{top:100px}}
+@media(max-width:800px){
+  #data-table table{font-size:12px}
+  #data-table :is(th,td){padding:7px 5px}
+}
+@media(max-width:560px){
+  /* Keep every metric in view by placing each dataset above its methods. */
+  #data-table :is(table,thead,tbody){display:block}
+  #data-table tr{display:grid;grid-template-columns:minmax(0,1fr) 13.5% 20% 20% 18.5%;align-items:center}
+  #data-table :is(th,td){padding:6px 1px}
+  #data-table th[scope=row]{white-space:normal;text-wrap:balance;word-break:keep-all}
+  #data-table :is(th[scope=rowgroup],thead th:first-child){grid-column:1/-1;color:var(--blue);font-weight:650}
+  #data-table .topline>*:not([scope=rowgroup]){border-top:0}
+  #data-table thead th:first-child{padding-bottom:0}
+}
+@media(max-width:380px){
+  #raw{padding-inline:9px}
+  #data-table table{font-size:11px}
+}
 thead th:nth-child(n+3){text-align:right}
 .topline>*{border-top:1px solid var(--line)}
 .mean{background:var(--sky)}
