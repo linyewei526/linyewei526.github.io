@@ -60,6 +60,23 @@ h1 span{display:block;background:linear-gradient(104deg,#337efa 29%,#7157e1 72%)
 .affil{color:var(--muted);font-size:clamp(13px,3.55vw,15px);line-height:1.55;margin:3px 0 17px}
 .hero :is(.authors,.affil) span{white-space:nowrap}
 .hero sup{font-size:.68em;line-height:0;margin:0 .14em}
+.project-links{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin:24px 0 14px}
+.project-links .resource{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 22px;border:1px solid transparent;border-radius:99px;background:var(--panel);color:var(--ink);font-size:15px;font-weight:500;letter-spacing:-.008em;white-space:nowrap}
+.project-links svg{width:16px;height:16px;flex:none}
+.project-links button:disabled{cursor:default;opacity:1;color:var(--muted);border:1px dashed color-mix(in srgb,var(--muted) 22%,var(--line))}
+.project-links .pill-note{font-size:11px;font-weight:600;letter-spacing:.01em;line-height:1.5;padding:2px 7px;border-radius:99px;background:var(--rule)}
+.project-links .bib-link{background:var(--sky);color:var(--blue)}
+.project-links a:hover{background:var(--rule);text-decoration:none}
+.project-links .bib-link:hover{background:color-mix(in srgb,var(--blue) 14%,var(--sky))}
+@media(max-width:460px){
+  .project-links{gap:7px;margin:18px 0 12px}
+  .project-links .resource{padding:0 clamp(7px,calc(12vw - 32px),18px);gap:5px;font-size:14px}
+  .project-links .pill-note{padding-inline:5px}
+}
+@media(max-width:350px){
+  .project-links .resource{font-size:13px;gap:4px}
+  .project-links button svg{display:none}
+}
 .lead-link{font-size:15px;line-height:1.6;display:inline-block;letter-spacing:-.01em;text-wrap:balance}
 .lead-link b{color:var(--blue)}
 .lead-link span{font-size:17px;padding-left:4px}
