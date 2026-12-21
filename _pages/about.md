@@ -27,6 +27,8 @@ Feel free to contact me at **lywei25@stu.pku.edu.cn**. I look forward to potenti
 
 🔥 News {#news}
 ------
+- <span class="news-date2">**Dec 17, 2026**</span> 🎉 Our work **[StepTune](https://arxiv.org/abs/2610.15527){:target="_blank"}** is accepted by **ICLR 2027**!
+  
 - <span class="news-date2">**Sep 21, 2026**</span> 🏆 I receive **May Fourth Scholarship** from Peking University!
 
 - <span class="news-date2">**Sep 21, 2026**</span> 🏆 I receive **Merit Student** from Peking University!
@@ -57,13 +59,17 @@ Feel free to contact me at **lywei25@stu.pku.edu.cn**. I look forward to potenti
   **Linye Wei**, Wenjue Chen, Pingzhi Tang, Xiaotian Guo, Le Ye, Runsheng Wang, Meng Li  
   **DAC 2026**, **CCF-A**, \[[Paper](http://arxiv.org/abs/2511.21759){:target="_blank"}\] \[[Github](https://github.com/PKU-SEC-Lab/ODB-dLLM){:target="_blank"}\]
 
+- SpecASR: Accelerating LLM-based Automatic Speech Recognition via Speculative Decoding  
+  **Linye Wei**, Shuzhang Zhong, Songqiang Xu, Runsheng Wang, Ru Huang, Meng Li  
+  **DAC 2025**, **CCF-A**, \[[Paper](http://arxiv.org/abs/2507.18181){:target="_blank"}\]
+
 - No Redundancy, No Stall: Lightweight Streaming 3D Gaussian Splatting for Real-time Rendering  
   **Linye Wei**, Jiajun Tang, Fan Fei, Boxin Shi, Runsheng Wang, Meng Li  
   **ICCAD 2025**, **CCF-B**, \[[Paper](http://arxiv.org/abs/2507.21572){:target="_blank"}\]
 
-- SpecASR: Accelerating LLM-based Automatic Speech Recognition via Speculative Decoding  
-  **Linye Wei**, Shuzhang Zhong, Songqiang Xu, Runsheng Wang, Ru Huang, Meng Li  
-  **DAC 2025**, **CCF-A**, \[[Paper](http://arxiv.org/abs/2507.18181){:target="_blank"}\]
+- A Step in the Right Place: Understanding and Optimizing Timestep Placement in Continuous Diffusion Language Models  
+  Shutian Zheng, Zhihong Yu, **Linye Wei**, Zeyang Zhang, Meng Li  
+  **ICLR 2027**, **CCF-A**, \[[Paper](https://arxiv.org/abs/2610.15527){:target="_blank"}\]
 
 - VR-YOLO: Enhancing PCB Defect Detection with Viewpoint Robustness Based on YOLO  
   Hengyi Zhu\*, **Linye Wei\***, He Li  
