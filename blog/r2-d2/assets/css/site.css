@@ -228,10 +228,10 @@ figcaption{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
 input[type=range]{accent-color:var(--blue);flex:1;min-width:0}
 input:disabled{cursor:default;opacity:.55}
 output{font:600 15px var(--mono);color:var(--blue)}
-#cut-grid,#weights{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px}
-#cut-grid button,#weights>div{text-align:center;display:flex;flex-direction:column;align-items:stretch;gap:8px;font-size:13px;color:var(--muted);border-radius:9px;padding:8px 0}
-#cut-grid button>span,#weights>div>div{height:130px;display:flex;align-items:flex-end;justify-content:center;gap:2px}
-#cut-grid i,#weights i{width:30%;background:var(--blue);border-radius:4px 4px 0 0;transition:height .28s}
+#cut-grid{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px}
+#cut-grid button{text-align:center;display:flex;flex-direction:column;align-items:stretch;gap:8px;font-size:13px;color:var(--muted);border-radius:9px;padding:8px 0}
+#cut-grid button>span{height:130px;display:flex;align-items:flex-end;justify-content:center;gap:2px}
+#cut-grid i{width:30%;background:var(--blue);border-radius:4px 4px 0 0;transition:height .28s}
 #cut-grid i+i{background:var(--purple)}
 #cut-grid button:hover,#cut-grid button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--sub);background:var(--tile)}
 #cut-grid b{line-height:26px;min-width:26px;border-radius:20px;align-self:center}
@@ -239,13 +239,6 @@ output{font:600 15px var(--mono);color:var(--blue)}
 #cut-grid .added b{background:#7251cb;color:white}
 .cut-facts{margin-top:16px;line-height:1.6}
 .cut-facts small{font-size:14px}
-#weights{margin-top:12px}
-#weights>div>div{background:var(--tile);border-radius:5px}
-#weights i{width:100%;background:var(--purple)}
-#weights b{height:22px;white-space:nowrap}
-#weights .at-k b{color:var(--blue)}
-#weights .at-k>div{outline:2px dashed var(--blue);outline-offset:1px}
-#weights .at-k i{background:var(--blue)}
 /* Branches and evaluation */
 .tree-scroll,#data-table{overflow-x:auto;overscroll-behavior-inline:contain}
 #tree-art{position:relative;isolation:isolate;container-type:inline-size;aspect-ratio:850/250;margin:2px 0}
@@ -387,13 +380,11 @@ footer{border-top:1px solid var(--line);display:flex;justify-content:space-betwe
   #mix-cells button{gap:4px;padding:8px 0}
   #mix-cells small{letter-spacing:0}
   .slider-row{gap:9px;font-size:13px}
-  #cut-grid,#weights{gap:1px}
-  #cut-grid button,#weights>div{font-size:11px}
+  #cut-grid{gap:1px}
+  #cut-grid button{font-size:11px}
   #cut-grid b{line-height:22px;min-width:100%}
   #cut-grid i{width:35%}
-  #weights>div>div,#cut-grid button>span{height:105px}
-  #weights b{font-size:10px}
-  #weights small{font-size:11px}
+  #cut-grid button>span{height:105px}
   .cut-facts{gap:4px;font-size:13px}
   .cut-facts small{font-size:12px}
   .node{font-size:12px}

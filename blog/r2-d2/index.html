@@ -17,11 +17,11 @@
   <meta name="twitter:card" content="summary_large_image">
   <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
   <link rel="icon" href="assets/figures/logo.svg">
-  <link rel="stylesheet" href="assets/css/site.css?v=overview2">
+  <link rel="stylesheet" href="assets/css/site.css?v=training2">
   <link rel="stylesheet" href="assets/css/pipeline.css?v=story1">
   <script defer src="assets/data/results.js"></script>
   <script defer src="assets/js/page.js?v=sentence2"></script>
-  <script defer src="assets/js/round.js?v=fusion1"></script>
+  <script defer src="assets/js/round.js?v=training2"></script>
   <script defer src="assets/js/cuts.js?v=four8"></script>
   <script defer src="assets/js/pipeline.js?v=four8mix"></script>
   <script defer src="assets/js/tree.js?v=sentence1"></script>
@@ -140,20 +140,16 @@
 <section class="wrap" id="training">
   <div class="copy">
     <p class="kicker">03 · Training</p>
-    <h2>Learning to restart a little early</h2>
-    <p>We count positions from zero. If we start at position 2 in the example, the second drafter has to reproduce “D2” before it can fix “are” at position 3. Starting at position 4 would lock the mistake into the fixed prefix.</p>
-    <p>During training, we can locate the first disagreement <i>k</i> between the frozen first drafter and the reference. When <i>k = 0</i>, the only cut is zero. Otherwise we draw <i>b</i> uniformly from 1 through <i>k</i>. This gives the model practice reproducing correct tokens between the cut and the error before repairing what follows.</p>
-  </div>
-  <figure class="panel">
-    <div class="toolbar"><h3>Where the loss starts</h3><button class="text-button" id="draw-cut">Draw another cut</button></div>
-    <div id="weights"></div>
-    <div class="slider-row"><label for="train-k">First error k</label><input id="train-k" type="range" min="0" max="15" value="3"><output id="train-k-value" for="train-k">3</output></div>
-    <figcaption id="train-note"></figcaption>
-  </figure>
-  <div class="copy">
-    <p>We initialize the second drafter from layers 1, 3 and 5 of the first drafter and copy its final normalization. The mask projection starts as the identity. The model learns on the repair suffix only, with the same mix of token cross-entropy and distribution L1 as DSpark. The exponential decay starts at the chosen cut.</p>
-    <div class="math">ℓ<sub>i</sub> = 0.1 CE<sub>i</sub> + 0.9 ‖q<sub>i</sub> − p<sub>target,i</sub>‖₁ <br>w<sub>i</sub> = exp(−(i − b) / 4), &nbsp; i ≥ b</div>
-    <p>We average the per-token losses using these weights. The true first error carries no additional multiplier. Training tells us which cuts can still repair the first error. At inference we must choose the cuts <strong>before</strong> the target reveals that error.</p>
+    <h2>Why practice starting before the first error?</h2>
+    <p>During training, we compare the first draft with the ground truth token by token. We find the first mismatch <i>k</i>, then sample a cut <i>b</i> <strong>at or before that mismatch</strong>. The second drafter regenerates the suffix from the cut.</p>
+    <p>Counting from zero, the first mistake in our example is “<strong>are</strong>” at position 3. If we draw position 2, we also mask “<strong>D2</strong>”, which was correct. The second drafter has to reproduce “D2” and change “are” to “<strong>is</strong>”. This gives it practice preserving correct tokens when the cut falls early.</p>
+    <details><summary>Cut sampling, initialization and training loss</summary>
+      <p>If <i>k = 0</i>, we set <i>b = 0</i>. Otherwise we sample uniformly from 1 through <i>k</i>, inclusive. For a first error at position 3, cuts 1, 2 and 3 are equally likely.</p>
+      <p>We freeze the first drafter and initialize the second with copies of its layers 1, 3 and 5 and its final normalization. The mask projection starts as the identity.</p>
+      <p>We supervise only the suffix from the cut onward. We use DSpark’s mix of cross-entropy and distribution L1 loss, averaging over positions with weights that decay exponentially from the cut. The first error gets no extra weight.</p>
+      <div class="math">ℓ<sub>i</sub> = 0.1 CE<sub>i</sub> + 0.9 ‖q<sub>i</sub> − p<sub>target,i</sub>‖₁ <br>w<sub>i</sub> = exp(−(i − b) / 4), &nbsp; i ≥ b</div>
+    </details>
+    <p>At inference time we have no ground truth. How do we choose a cut before the target has verified the draft?</p>
   </div>
 </section>
 <section class="wrap" id="cuts">

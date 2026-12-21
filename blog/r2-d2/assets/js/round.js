@@ -206,18 +206,4 @@
   }
   slider.oninput=()=>{values[pos]=Number(slider.value);mix();};
   $('reset-mix').onclick=()=>{values.splice(0,8,...prob);pos=cut;select(pos);mix();};mix();
-
-  const ks=$('train-k');
-  function sample(init=false){
-    const k=+ks.value,b=init?k:k===0?0:1+Math.floor(Math.random()*k);
-    $('train-k-value').textContent=k;
-    $('weights').innerHTML=Array.from({length:16},(_,i)=>{
-      const w=i<b?0:Math.exp(-(i-b)/4);
-      const label=(i===b&&i===k)?'b=k':i===k?'k':i===b?'b':'';
-      return '<div class="'+(i===k?'at-k':'')+'" title="'+i+' · '+example.block[i]+' · '+w.toFixed(3)+'"><b>'+label+'</b><div><i style="height:'+100*w+'%"></i></div><small>'+i+'</small></div>';
-    }).join('');
-    const where=k===cut?t('First error: “are” at position 3. ','首错在位置 3 的“are”。'):'';
-    $('train-note').textContent=where+t('Cut b = '+b+'. The weight is 1 at the cut and '+Math.exp(-(k-b)/4).toFixed(3)+' at the first error. No loss before the cut.','切点 b = '+b+'。切点处的权重为 1，真实首错处为 '+Math.exp(-(k-b)/4).toFixed(3)+'。切点之前不计算损失。');
-  }
-  $('draw-cut').onclick=()=>sample();ks.oninput=()=>sample();sample(true);
 })();
