@@ -4,14 +4,15 @@
   const box=$('flow'), art=$('flow-art'), play=$('flow-play'), note=$('flow-note');
   // Reuse the opening eight tokens, but batch all four cuts for the pipeline.
   const block=example.first;
-  const {locked,added}=selectMasks(example.probability.map(p=>p/100));
+  const probabilities=example.probability.map(p=>p/100);
+  const {locked,added}=selectMasks(probabilities);
   const cuts=locked.concat(added);
-  const labels=t(['Draft','Remask','Repair','Verify'],['起草','遮蔽','修复','送验']);
+  const labels=t(['Draft','Fuse','Repair','Verify'],['起草','融合','修复','送验']);
   const notes=[
     t('The five layers produce <b>H₁</b>. The shared LM head and Markov decoder give us the same eight tokens <b>D₁</b> as in the demo and their probabilities <b>p</b>.',
       '五层主干产生 <b>H₁</b>。共享 LM head 和 Markov 解码器给出与开场演示相同的八个 token <b>D₁</b> 及各自的概率 <b>p</b>。'),
-    t('One draft, <b>four cuts</b>. Each row keeps the tokens before its cut and masks the rest. The first row starts at <b>are</b>, just as in the opening demo.',
-      '同一份草稿选取<strong>四个切点</strong>。每行保留切点前的 token，遮蔽其余位置。第一行和开场演示一样，从 <b>are</b> 开始。'),
+    t('Each row uses a different cut. In each <b>MASK</b> cell, blue shows the weight on <b>H₁</b> and purple the weight on the projected mask.',
+      '每行对应一个切点。每个 <b>MASK</b> 格内，蓝色表示首轮隐藏状态 <b>H₁</b> 的权重，紫色表示投影后 MASK 的权重。'),
     t('All four rows pass through the <b>same three layers</b> in one batch. Each branch keeps its own prefix and decodes a new suffix from its cut.',
       '四行输入合批通过<strong>同一个三层起草器</strong>。每条分支保留各自的前缀，从对应切点开始解码新后缀。'),
     t('These <b>five paths</b> share a tree with 30 nodes including the anchor. Here we keep the full first draft, prune six repair nodes and verify the remaining <b>24 nodes in one pass</b>.',
@@ -50,6 +51,12 @@
     for(const color of ['blue','purple','green','muted']){
       svg+='<marker id="flow-'+color+'" markerWidth="5" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0L5 3L0 6Z" fill="var(--'+color+')"/></marker>';
     }
+    // All cuts reuse the same probability per column. Equal offsets give a sharp split.
+    probabilities.forEach((p,i)=>{
+      svg+='<linearGradient id="flow-mix-'+i+'" x1="0" y1="0" x2="0" y2="1">'+
+        '<stop offset="'+p+'" stop-color="var(--blue)"/>'+
+        '<stop offset="'+p+'" stop-color="var(--purple)"/></linearGradient>';
+    });
     svg+='</defs>';
     function stack(y,n) {
       const first=n===5, c=first?'blue':'purple', bg=first?'sky':'lilac';
@@ -95,20 +102,21 @@
       fusion+=txt(x+(i?-7:7),firstEnd+(narrow?16:19),i?'D₁, p':'H₁',fs,'blue',600,i?'end':'start');
     });
     fusion+=rect(0,busY+2,right,narrow?25:28,7,'tile','stroke="var(--line)"');
-    fusion+=txt(9,busY+(narrow?14:16),t(narrow?'Four cuts':'Four cuts, one draft',narrow?'四个切点':'一份草稿，四个切点'),fs,'ink',600,'start');
-    const legend=[[t('Fixed','固定'),'blue'],[t('Remask','遮蔽'),'purple']];
+    fusion+=txt(9,busY+(narrow?14:16),t(narrow?'Fusion':'Confidence-weighted fusion',narrow?'加权融合':'置信度加权融合'),fs,'ink',600,'start');
+    const legend=[[t('Fixed','固定'),'lavender'],['H₁','blue'],[t('Mask','遮蔽'),'purple']];
     legend.forEach(([name,c],i)=>{
-      const x=right-(narrow?[145,79]:[188,94])[i];
-      fusion+=rect(x,busY+(narrow?10:11),10,10,2,c)+txt(x+14,busY+(narrow?15:16),name,fs-1,'muted',500,'start');
+      const x=right-(narrow?[166,100,55]:[225,138,74])[i];
+      fusion+=rect(x,busY+(narrow?10:11),10,10,2,c,c==='lavender'?'opacity=".34"':'')+txt(x+14,busY+(narrow?15:16),name,fs-1,'muted',500,'start');
     });
     cuts.forEach((b,row)=>{
       const y=mixY+row*stride;
       fusion+=wave(txt(0,y+bh/2,'b='+b,fs,'purple',550,'start',true),420+row*45);
       block.forEach((word,i)=>{
         const x=start+i*pitch, w=pitch-(narrow?2.6:4.8), fixed=i<b;
-        const color=fixed?'blue':'purple';
-        const cell=rect(x,y,w,bh,4,fixed?'sky':'lilac','stroke="var(--'+color+')" stroke-opacity=".22"')+
-          txt(x+w/2,y+bh/2,fixed?word:'MASK',narrow?Math.min(12,w/3.25):fixed?13:11.5,color,600);
+        const fill=fixed
+          ? rect(x,y,w,bh,3,'lavender','opacity=".34"')
+          : '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+bh+'" rx="3" fill="url(#flow-mix-'+i+')"/>';
+        const cell=fill+txt(x+w/2,y+bh/2,fixed?word:'MASK',narrow?Math.min(12,w/3.25):fixed?13:11.5,fixed?'ink':'tile',650);
         fusion+=wave(cell,460+row*65+i*82,340);
       });
       const notch=start+b*pitch-(narrow?1.3:2.4);
