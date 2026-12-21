@@ -17,10 +17,10 @@
   <meta name="twitter:card" content="summary_large_image">
   <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
   <link rel="icon" href="assets/figures/logo.svg">
-  <link rel="stylesheet" href="assets/css/site.css?v=sentence1">
+  <link rel="stylesheet" href="assets/css/site.css?v=fusion1">
   <script defer src="assets/data/results.js"></script>
   <script defer src="assets/js/page.js?v=sentence2"></script>
-  <script defer src="assets/js/round.js?v=sentence1"></script>
+  <script defer src="assets/js/round.js?v=fusion1"></script>
   <script defer src="assets/js/cuts.js?v=sentence1"></script>
   <script defer src="assets/js/tree.js?v=sentence1"></script>
   <script defer src="assets/js/results.js"></script>
@@ -76,9 +76,25 @@
   <div class="copy">
     <p class="kicker">Confidence-weighted fusion</p>
     <h2>What survives the mask?</h2>
-    <p>The first drafter produces two useful signals at each position. Its hidden state <i>H₁</i> encodes features of the block. Its Markov head adjusts the vocabulary scores using the preceding token. We record the probability <i>pᵢ</i> assigned to the token actually proposed after this adjustment.</p>
-    <p>At a cut <i>b</i>, we keep the tokens before it and replace every token starting at <i>b</i> with MASK. This gives a sequence of embeddings <i>C</i>. The fixed prefix goes in directly. In the suffix, each position has its own mixing weight.</p>
-    <div class="equations" lang="en"><span>Z<sub>0,i</sub> =</span><div><div><b>C<sub>i</sub></b><small>i &lt; b</small></div><div><b><em class="blue">p<sub>i</sub> H<sub>1,i</sub></em> + <em class="violet">(1 − p<sub>i</sub>) P(RMSNorm(C<sub>i</sub>))</em></b><small>i ≥ b</small></div></div></div>
+    <p>At position <i>i</i>, the first drafter proposes a token <i>d<sub>1,i</sub></i>. We keep its hidden state <i>H<sub>1,i</sub></i> and the probability <i>p<sub>i</sub></i> of the proposed token after the Markov head adjusts the scores using the preceding token.</p>
+    <p><strong>What is <i>C</i>?</strong> It is the sequence of token embeddings after remasking. We keep the tokens before the cut <i>b</i> and replace every token from <i>b</i> onward with MASK. We then look up each token in <i>E</i>, the frozen embedding table shared with the first drafter.</p>
+    <div class="equations" lang="en">
+      <span>C<sub>i</sub> =</span>
+      <div>
+        <div><b>E(d<sub>1,i</sub>)</b><small>i &lt; b</small></div>
+        <div><b>E(<span class="mask-symbol">MASK</span>)</b><small>i ≥ b</small></div>
+      </div>
+    </div>
+    <p>With <i>b</i> = 3, the last fixed token is <strong>D2</strong>, so <i>C</i>₂ = <i>E</i>(D2). Both <strong>are</strong> and <strong>good</strong> become MASK, so <i>C</i>₃ = <i>C</i>₄ = <i>E</i>(MASK).</p>
+    <p>The second drafter’s input <i>Z<sub>0,i</sub></i> depends on which side of the cut the token falls on. Each prefix embedding passes through unchanged. At each masked position, <i>p<sub>i</sub></i> controls how much of the first-pass state to mix with the shared, normalized and projected MASK embedding.</p>
+    <div class="equations" lang="en">
+      <span>Z<sub>0,i</sub> =</span>
+      <div>
+        <div><b>C<sub>i</sub></b><small>i &lt; b</small></div>
+        <div><b><em class="blue">p<sub>i</sub> H<sub>1,i</sub></em> <span class="mask-term">+ <em class="violet">(1 − p<sub>i</sub>) P(RMSNorm(C<sub>i</sub>))</em></span></b><small>i ≥ b</small></div>
+      </div>
+    </div>
+    <p><strong>Where does position enter?</strong> Masked positions can already differ in their first-pass states and mixing weights. The second drafter also keeps the original position of each token. Inside each attention layer, rotary position embeddings (RoPE) rotate the queries and keys at those positions. No positional vector is added to <i>C<sub>i</sub></i>.</p>
   </div>
   <figure class="panel">
     <div class="toolbar"><h3>Inside one repair</h3><button class="text-button" id="reset-mix">Reset</button></div>
@@ -88,7 +104,7 @@
     <figcaption id="mix-caption" aria-live="polite"></figcaption>
   </figure>
   <div class="copy">
-    <p>Compare <strong>are</strong> and <strong>good</strong>. Both are masked. At <strong>are</strong> (position 3), the second drafter takes 27% of the first hidden state and 73% of the projected mask. At <strong>good</strong> (position 4), the weights are 88% and 12%. The second drafter can recover <strong>good</strong> even as it changes <strong>are</strong> to <strong>is</strong>. The projection <i>P</i> learns the direction and scale of the mask representation, so these weights alone do not determine the vector norms.</p>
+    <p>Try <strong>are</strong> and <strong>good</strong> above. At <strong>are</strong>, the weights on the first state and the projected mask are 27% and 73%. At <strong>good</strong>, they are 88% and 12%. The second drafter can change <strong>are</strong> to <strong>is</strong> and still recover <strong>good</strong>. The learned projection <i>P</i> sets the direction and scale of the mask vector, so the weights alone do not determine the magnitude of each contribution.</p>
     <details><summary>Inside the three-layer second drafter</summary>
     <p>Both regions attend to previously available target context and to the entire fixed prefix. Only suffix queries can read the repair region. This asymmetric attention keeps the fixed side independent of the masked side while allowing repair positions to exchange information.</p>
     <p>The three layers process the block in parallel. Their final RMSNorm output feeds the shared LM head directly. Markov decoding starts from the last retained token, or the anchor at cut zero. Each newly proposed token conditions the next step without rerunning the transformer.</p>

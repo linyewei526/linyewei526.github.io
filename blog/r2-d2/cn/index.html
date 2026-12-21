@@ -17,10 +17,10 @@
   <meta name="twitter:card" content="summary_large_image">
   <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
   <link rel="icon" href="../assets/figures/logo.svg">
-  <link rel="stylesheet" href="../assets/css/site.css?v=sentence1">
+  <link rel="stylesheet" href="../assets/css/site.css?v=fusion1">
   <script defer src="../assets/data/results.js"></script>
   <script defer src="../assets/js/page.js?v=sentence2"></script>
-  <script defer src="../assets/js/round.js?v=sentence1"></script>
+  <script defer src="../assets/js/round.js?v=fusion1"></script>
   <script defer src="../assets/js/cuts.js?v=sentence1"></script>
   <script defer src="../assets/js/tree.js?v=sentence1"></script>
   <script defer src="../assets/js/results.js"></script>
@@ -76,9 +76,25 @@
   <div class="copy">
     <p class="kicker">置信度加权融合</p>
     <h2>遮蔽 token 后，还能留下什么？</h2>
-    <p>第一轮起草在每个位置留下两类信息。隐藏状态 <i>H₁</i> 包含整块的特征，Markov 头则根据前一个 token 修正词表分数。我们记录修正后实际选中 token 的概率 <i>pᵢ</i>。</p>
-    <p>选定切点 <i>b</i> 后，保留它之前的 token，从 <i>b</i> 开始全部改成 MASK。用共享嵌入表得到条件序列 <i>C</i>。固定前缀直接使用 token 嵌入，后缀则按位置分别混合。</p>
-    <div class="equations" lang="en"><span>Z<sub>0,i</sub> =</span><div><div><b>C<sub>i</sub></b><small>i &lt; b</small></div><div><b><em class="blue">p<sub>i</sub> H<sub>1,i</sub></em> + <em class="violet">(1 − p<sub>i</sub>) P(RMSNorm(C<sub>i</sub>))</em></b><small>i ≥ b</small></div></div></div>
+    <p>第一轮起草在位置 <i>i</i> 提出 token <i>d<sub>1,i</sub></i>。我们保留该位置的隐藏状态 <i>H<sub>1,i</sub></i>，以及 Markov 头根据前一个 token 修正词表分数后，实际选中这个 token 的概率 <i>p<sub>i</sub></i>。</p>
+    <p><strong><i>C</i> 是什么？</strong>它是重新遮蔽后的 token 嵌入序列。选定切点 <i>b</i> 后，保留它之前的 token，从 <i>b</i> 开始全部替换成 MASK。然后逐个查表，得到每个位置的嵌入 <i>C<sub>i</sub></i>。这里的 <i>E</i> 是与第一轮起草器共享的冻结词嵌入表。</p>
+    <div class="equations" lang="en">
+      <span>C<sub>i</sub> =</span>
+      <div>
+        <div><b>E(d<sub>1,i</sub>)</b><small>i &lt; b</small></div>
+        <div><b>E(<span class="mask-symbol">MASK</span>)</b><small>i ≥ b</small></div>
+      </div>
+    </div>
+    <p>以 <i>b</i> = 3 为例，前缀最后一个 token 是 <strong>D2</strong>，因此 <i>C</i>₂ = <i>E</i>(D2)。<strong>are</strong> 和 <strong>good</strong> 都被换成了 MASK，因此 <i>C</i>₃ = <i>C</i>₄ = <i>E</i>(MASK)。</p>
+    <p>第二轮起草器的输入 <i>Z<sub>0,i</sub></i> 分两种情况。前缀直接使用原 token 的嵌入。后缀先将共享的 MASK 嵌入归一化并投影，再按各自的置信度 <i>p<sub>i</sub></i> 与相应位置的第一轮隐藏状态混合。</p>
+    <div class="equations" lang="en">
+      <span>Z<sub>0,i</sub> =</span>
+      <div>
+        <div><b>C<sub>i</sub></b><small>i &lt; b</small></div>
+        <div><b><em class="blue">p<sub>i</sub> H<sub>1,i</sub></em> <span class="mask-term">+ <em class="violet">(1 − p<sub>i</sub>) P(RMSNorm(C<sub>i</sub>))</em></span></b><small>i ≥ b</small></div>
+      </div>
+    </div>
+    <p><strong>位置信息在哪里引入？</strong>即使后缀各位置查到相同的 MASK 嵌入，它们的第一轮隐藏状态和混合系数也可以不同。第二轮起草器沿用各 token 的原始位置，在每层注意力中通过旋转位置编码（RoPE）对查询向量 Q 和键向量 K 做旋转。<i>C<sub>i</sub></i> 本身没有加上位置向量。</p>
   </div>
   <figure class="panel">
     <div class="toolbar"><h3>看清一个位置的融合</h3><button class="text-button" id="reset-mix">重置</button></div>
@@ -88,7 +104,7 @@
     <figcaption id="mix-caption" aria-live="polite"></figcaption>
   </figure>
   <div class="copy">
-    <p>对比 <strong>are</strong> 和 <strong>good</strong>。两处都被遮蔽了。在 <strong>are</strong> 所在的位置 3，第一轮隐藏状态的系数是 27%，投影后 MASK 的系数是 73%。在 <strong>good</strong> 所在的位置 4，这两个系数分别是 88% 和 12%。因此第二轮可以把 <strong>are</strong> 改成 <strong>is</strong>，同时重新生成 <strong>good</strong>。投影矩阵 <i>P</i> 学习调整 MASK 表示的方向和尺度，两个系数本身不能决定向量的实际范数。</p>
+    <p>试着点选 <strong>are</strong> 和 <strong>good</strong>。在 <strong>are</strong> 这一列，第一轮隐藏状态与投影后 MASK 的系数分别为 27% 和 73%。在 <strong>good</strong> 这一列，两者分别为 88% 和 12%。第二轮可以把 <strong>are</strong> 改成 <strong>is</strong>，同时重新生成 <strong>good</strong>。投影矩阵 <i>P</i> 学习调整 MASK 向量的方向和尺度，两路实际贡献的大小还取决于各自的向量范数。</p>
     <details><summary>三层 Second Drafter 内部怎样处理？</summary>
     <p>两侧都能读取已有的目标模型历史上下文和整个固定前缀。只有修复区的查询可以读取修复区。这种非对称注意力让固定区保持独立，同时允许后缀各位置相互交流。</p>
     <p>三层主干一次处理整块，Final RMSNorm 的输出直接送入共享 LM Head。Markov 解码从最后一个保留的 token 开始，切点为 0 时使用锚点。每个新 token 都为下一步提供条件，无需重复运行三层主干。</p>

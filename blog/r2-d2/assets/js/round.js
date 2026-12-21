@@ -187,7 +187,8 @@
     const p=values[pos], fix=pos<cut;
     slider.disabled=fix;
     slider.value=p;
-    $('mix-label').textContent=t('Probability','候选概率')+' p'+String.fromCharCode(8320+pos);
+    const sub=String.fromCharCode(8320+pos);
+    $('mix-label').textContent=t('Probability','候选概率')+' p'+sub;
     $('mix-p-value').textContent=(p/100).toFixed(2);
     const card=(name,expr,w,cls)=>'<div class="term '+cls+'"><small>'+name+'</small><b>'+expr+'</b><strong>'+w+'</strong></div>';
     const board=$('mix-rail');
@@ -197,7 +198,11 @@
       $('coef1').textContent=p+'%';$('coef2').textContent=(100-p)+'%';
       board.querySelector('.mixbar div').style.width=p+'%';
     }
-    $('mix-caption').textContent=fix?t('This position is fixed. Its embedding enters the second drafter directly. Select a position from 3 to 7 to adjust the mixture.','固定区直接使用 token 嵌入。点选位置 3 到 7 可调混合系数。'):t('Position '+pos+' receives MASK in place of '+D1[pos]+'. Move the slider to change the two coefficients.','位置 '+pos+' 把 '+D1[pos]+' 换成 MASK。拖动滑块可以改变两路系数。');
+    const lookup='C'+sub+' = E('+(fix?D1[pos]:'MASK')+')';
+    $('mix-caption').textContent=fix
+      ? t(lookup+'. This prefix embedding goes directly into the second drafter.',lookup+'。这个位置在固定前缀中，词嵌入直接送入第二轮起草器。')
+      : t('We mask “'+D1[pos]+'”, so '+lookup+'. Move the slider to change the two weights.',
+          '将“'+D1[pos]+'”替换为 MASK，得到 '+lookup+'。拖动滑块可以改变两路系数。');
   }
   slider.oninput=()=>{values[pos]=Number(slider.value);mix();};
   $('reset-mix').onclick=()=>{values.splice(0,8,...prob);pos=cut;select(pos);mix();};mix();

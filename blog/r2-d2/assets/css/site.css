@@ -82,6 +82,14 @@ details[open]>summary:after{content:'−'}
 .equations>div{border-left:2px solid var(--line);padding:0 0 0 16px}
 .equations>div>div{display:flex;gap:24px;align-items:center;justify-content:space-between;text-align:left}
 .equations b{font-weight:400}
+.equations .mask-symbol{font:500 .78em var(--mono)}
+.equations .mask-term{white-space:nowrap}
+#fusion .copy p sub{font-size:.73em;line-height:0}
+@media(max-width:480px){
+  .equations .mask-term{display:block;margin-top:4px}
+  .equations>div>div+div{margin-top:5px}
+}
+@media(max-width:359px){#fusion .equations{font-size:16px}}
 .equations small{color:var(--muted);white-space:nowrap}
 .pipeline{display:grid;grid-template-columns:repeat(4,1fr);gap:32px;margin-top:34px;text-align:center}
 .pipe{position:relative;display:grid;gap:6px;background:var(--panel);padding:22px 7px;border-radius:16px;align-content:center}
