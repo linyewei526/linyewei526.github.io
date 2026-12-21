@@ -1372,7 +1372,8 @@ section.band .table-toggle summary:hover { background: var(--fill-2); }
   border-radius: inherit;
   transform-origin: left;
 }
-.relay-stage svg { visibility: hidden; }
+/* WebKit can size a viewBox-only SVG to the whole row instead of its 1rem grid cell. */
+.relay-stage svg { width: 1rem; height: 1rem; visibility: hidden; }
 .relay-stage.done { color: var(--text); }
 .relay-stage.done svg { visibility: visible; }
 .relay-stage.running { color: var(--label); font-weight: 600; }
