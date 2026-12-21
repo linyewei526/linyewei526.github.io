@@ -15,7 +15,7 @@
   const first=paths[0], mean=xs=>xs.reduce((a,b)=>a+b,0)/xs.length;
   // Construct conditional probabilities at each available Markov predecessor.
   // Differing labels at one transition share the remaining probability mass.
-  let confidence=.95;
+  const confidence=.95;
   function reviews(text,j) {
     const prev=text[j-1];
     const nexts=new Set(paths.filter(x=>x[j]&&x[j-1]===prev).map(x=>x[j]));
@@ -64,37 +64,28 @@
     }
   });
   const extras=[...nodes.values()].filter(x=>x.r);
-  const bits=x=>Math.floor(-Math.log2(x.value)*1024);
-  let auto;
-  // Prefix products update in parent-first insertion order.
-  function rankPaths(){
-    for (const node of nodes.values()) {
-      const {parent,d}=node;
-      node.score=d?reviews(paths[node.r],d-1).map((q,v)=>parent.score[v]*q):paths.map(()=>1);
-      node.value=mean(node.score);
-    }
-    extras.sort((a,b)=>bits(a)-bits(b)||a.r-b.r||a.d-b.d);
-    extras.forEach((n,i)=>n.rank=i+1);
-    const base=[...nodes.values()].filter(v=>!v.r);
-    const net=paths.map((_,v)=>{
-      const total=ns=>ns.reduce((a,n)=>a+n.score[v],0);
-      return total(extras.slice(7,15))-0.015*(total(base)+total(extras.slice(0,7)));
-    });
-    auto=Math.max(0,...net)>Math.max(0,...net.map(v=>-v))?32:24;
-    $('budget-votes').innerHTML=net.map((g,i)=>'<span>'+(i?'R'+i:'First')+'<b>'+(g>0?'+':'')+g.toFixed(3)+'</b></span>').join('');
+  const budget=32, reserved=first.length+1;
+  const repairSlots=Math.min(extras.length,budget-reserved);
+  // Extend the same prefix separately under each of the five drafts before averaging.
+  for(const node of nodes.values()){
+    const {parent,d}=node;
+    node.score=d?reviews(paths[node.r],d-1).map((q,v)=>parent.score[v]*q):paths.map(()=>1);
+    node.value=mean(node.score);
   }
-  rankPaths();
-  $('tree-key').innerHTML=key('blue',t('Original','原草稿'))+key('purple',t('Repair','修复节点'))+key('line',t('Pruned','已裁剪'))+key('green',t('Selected path','选中路径'));
-  let mode=4,chosen=repaired.join(' ');
+  // A product cannot increase as the prefix grows. Prefer parents on ties.
+  extras.sort((a,b)=>b.value-a.value||a.d-b.d||a.r-b.r);
+  extras.forEach((n,i)=>n.rank=i+1);
+  $('tree-key').innerHTML=key('blue',t('First draft','首轮草稿'))+key('purple',t('Repair','修复节点'))+key('line',t('Pruned','已裁剪'))+key('green',t('Selected prefix','选中前缀'));
+  let mode=2,chosen=repaired.slice(0,5).join(' ');
   const isPart=node=>!node.d||chosen===node.id||chosen.startsWith(node.id+' ');
   function render(){
     const vertical=narrow.matches;
     svg.setAttribute('viewBox',vertical?'0 0 250 850':'0 0 850 250');
     svg.setAttribute('preserveAspectRatio','none');
-    const raw=mode===0,cap=[Infinity,Infinity,24,32,auto][mode];
+    const raw=mode===0;
     const along=d=>vertical?(d+.5)/17:depth[d];
     const across=r=>vertical?verticalLanes[r]:(r+.5)/5;
-    const keep=n=>!n.r||n.rank<=cap-17;
+    const keep=n=>mode<2||!n.r||n.rank<=repairSlots;
     for(const {node:n,b,r} of rows){
       const hidden=!raw&&r!==n.r;
       const x=along(n.d)*100+'%',y=across(raw?r:n.r)*100+'%';
@@ -115,20 +106,17 @@
       line.setAttribute('class',(!raw&&r!==n.r)?'merged':!keep(n)?'off':isPart(n)?'trail':n.r?'alt':'base');
     }
     const n=nodes.get(chosen);
-    $('tree-count').innerHTML='<strong>'+(raw?rows.length:nodes.size>cap?cap:nodes.size)+'</strong> '+
-      (raw?t('rows across five separate paths, counting the anchor on each','行，五条独立路径各计一次锚点'):mode===1?t('unique nodes, including one anchor','个唯一节点，包含一个锚点'):
-      t('rows · 17 reserved + '+(cap-17)+' repairs · '+(nodes.size-cap)+' pruned','行 · 17 行保留 + '+(cap-17)+' 个修复节点 · 裁去 '+(nodes.size-cap)+' 个节点'))+
-      (mode===4?' <b>'+t('Auto','自动')+'</b>':'');
+    const count=raw?rows.length:mode===1?nodes.size:reserved+repairSlots;
+    $('tree-count').innerHTML='<strong>'+count+'</strong> '+(raw?
+      t('nodes before merging shared prefixes','个节点，尚未合并共享前缀'):mode===1?
+      t('unique nodes after merging shared prefixes','个节点，已合并共享前缀'):
+      t('nodes to verify · '+reserved+' on the original path + '+repairSlots+' repairs',
+        '个节点送验 · 首轮路径 '+reserved+' 个 + 修复节点 '+repairSlots+' 个'));
     const reason=!n.r?t('Reserved','固定保留'):!keep(n)?t('Pruned','已裁剪'):t('Retained','已保留');
     $('node-info').innerHTML='<div><code>'+(chosen||'◆')+'</code> <span>'+(mode<2?t('Shared by '+n.copies+' path(s)',n.copies+' 条路径经过'):reason)+(n.r?t(' · repair rank ',' · 修复排名 ')+n.rank:'')+'</span></div>'+
-      '<div>'+t('Path scores','路径得分')+' <code>'+n.score.map(x=>x.toFixed(3)).join(' · ')+'</code>　<b>'+t('Mean ','均值 ')+n.value.toFixed(3)+'</b></div>';
+      '<div>'+t('Prefix scores','前缀得分')+' <code>'+n.score.map(x=>x.toFixed(3)).join(' · ')+'</code>　<b>'+t('Weighted mean ','加权平均 ')+n.value.toFixed(3)+'</b></div>';
   }
-  const showMode=buttons($('tree-mode'),mode,i=>{mode=i;render();});
-  $('path-p').oninput=()=>{
-    confidence=Number($('path-p').value)/100;
-    $('path-p-value').textContent=confidence.toFixed(2);
-    rankPaths();mode=4;showMode(mode);render();
-  };
+  buttons($('tree-mode'),mode,i=>{mode=i;render();});
   render();
   narrow.addEventListener('change',render);
 })();

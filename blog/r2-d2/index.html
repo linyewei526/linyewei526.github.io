@@ -17,14 +17,14 @@
   <meta name="twitter:card" content="summary_large_image">
   <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
   <link rel="icon" href="assets/figures/logo.svg">
-  <link rel="stylesheet" href="assets/css/site.css?v=nine">
+  <link rel="stylesheet" href="assets/css/site.css?v=prefix32">
   <link rel="stylesheet" href="assets/css/pipeline.css?v=story1">
   <script defer src="assets/data/results.js?v=nine"></script>
   <script defer src="assets/js/page.js?v=sentence2"></script>
   <script defer src="assets/js/round.js?v=training2"></script>
   <script defer src="assets/js/cuts.js?v=weights"></script>
-  <script defer src="assets/js/pipeline.js?v=four8mix"></script>
-  <script defer src="assets/js/tree.js?v=sentence1"></script>
+  <script defer src="assets/js/pipeline.js?v=prefix32"></script>
+  <script defer src="assets/js/tree.js?v=prefix32"></script>
   <script defer src="assets/js/results.js?v=nine"></script>
 </head>
 <body id="top">
@@ -127,7 +127,7 @@
         <button class="icon" type="button" id="flow-next" aria-label="Next stage">›</button>
       </div>
     </div>
-    <div id="flow-art" role="img" aria-label="A five-layer drafter proposes eight tokens. Four cuts produce four inputs for the three-layer second drafter. We merge all five paths, prune repair nodes and verify the tree in one target pass."></div>
+    <div id="flow-art" role="img" aria-label="A five-layer drafter proposes eight tokens. Four cuts produce four inputs for the three-layer second drafter. We merge shared prefixes across the five paths and verify all 30 nodes in one target pass."></div>
     <div class="steps" id="flow-steps" role="group" aria-label="Inference stages"></div>
     <figcaption id="flow-note" aria-live="polite"></figcaption>
   </figure>
@@ -177,29 +177,19 @@
 <section class="wrap" id="tree">
   <div class="copy">
     <p class="kicker">05 · Budgeted verification</p>
-    <h2>Which prefixes earn a place in the tree?</h2>
-    <p>Even with a shared anchor, five independent 16-token paths could take up to <strong>81 rows</strong> in a target pass. We first merge repeated prefixes, then decide how much of the remaining tree to send.</p>
-    <p>The original draft and the four repairs often agree. When two paths spell exactly the same prefix, the target needs to process that prefix only once. Even after the first fork, a subset of the branches can still share nodes. Paths that diverged earlier cannot merge just because their last token matches.</p>
-    <p>We reserve 17 rows for the anchor and all 16 original tokens. Each repair can contribute up to ten new positions from its cut. That leaves room for <b>7 or 15</b> distinct repair nodes, depending on whether we use a 24- or 32-row verification pass.</p>
+    <h2>Which nodes should we verify with a budget of 32?</h2>
+    <p>We keep the <strong>entire first draft</strong>. The anchor and 16 draft tokens take 17 slots, leaving <strong>15 for repairs</strong>. We merge all four repairs into the same tree. Whenever two paths share the same prefix up to a token, that prefix takes just one slot.</p>
+    <p>To accept “good” in “R2 - D2 is good”, the target must first accept “R2 - D2 is”. That’s why we score the <strong>entire prefix</strong> ending at each candidate node.</p>
+    <p>For each of the five paths, we multiply the probabilities of all tokens in that prefix. We take a weighted average of the five products, giving each path 20% here. A higher score means we expect the target to accept the whole prefix more often. We verify the top 15 repair nodes and the full first draft in one pass.</p>
   </div>
   <figure class="panel" id="tree-panel">
-    <div class="toolbar"><h3>One tree, five paths</h3><div class="segments" id="tree-mode"><button>Paths</button><button>Merge</button><button>24</button><button>32</button><button aria-pressed="true">Auto</button></div></div>
+    <div class="toolbar"><h3>One tree, five paths</h3><div class="segments" id="tree-mode"><button>Paths</button><button>Merge</button><button aria-pressed="true">Keep 32</button></div></div>
     <div class="key" id="tree-key"></div>
     <div class="tree-scroll"><div id="tree-art"></div></div>
-    <div class="slider-row"><label for="path-p">Suffix confidence</label><input id="path-p" type="range" min="40" max="99" value="95"><output id="path-p-value" for="path-p">0.95</output></div>
     <div id="tree-count"></div>
-    <div id="node-info"></div>
-    <figcaption>Here we extend the example to 16 positions with illustrative branches and scores. Select a word to see its entire prefix. Lower the suffix confidence to see when Auto switches from 32 to 24 rows.</figcaption>
+    <div id="node-info" aria-live="polite"></div>
+    <figcaption>Select a token to see its full prefix and the five scores. Gray nodes stay out of verification. The branches and probabilities are illustrative.</figcaption>
   </figure>
-  <div class="copy">
-    <h3>Score the route to a token</h3>
-    <p>A token with probability 0.95 after a prefix of probability 0.10 has a path score of only 0.095 under that view. A less confident token at 0.60 following a prefix at 0.80 scores 0.48. The second path has the better chance of being useful.</p>
-    <p>Each of the five drafts provides a view of a candidate path. We multiply probabilities <b>along the path within each view</b>, then average the five products. We keep the highest scoring additional prefixes that fit. Every retained node has its ancestors, so the target can use a tree attention mask to verify all retained paths at once.</p>
-    <h3>From five views to a 24- or 32-row pass</h3>
-    <p>A view can score an edge when it has the same immediate predecessor token. A repair view must also cover that position and agree with the path up to its own cut. Missing scores use the mean across compatible views for that edge. Sharing a local Markov score never merges two target contexts.</p>
-    <p>For each view we sum the prefix scores of the eight extra nodes and subtract 1.5% of the predicted progress of the smaller tree. This is a decision threshold. We choose 32 rows if the largest possible gain exceeds the magnitude of the largest possible loss. Otherwise we keep 24.</p>
-    <div id="budget-votes"></div>
-  </div>
 </section>
 <section class="wrap" id="results">
   <div class="copy">

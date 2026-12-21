@@ -15,8 +15,8 @@
       '每行对应一个切点。每个 <b>MASK</b> 格内，蓝色表示首轮隐藏状态 <b>H₁</b> 的权重，紫色表示投影后 MASK 的权重。'),
     t('All four rows pass through the <b>same three layers</b> in one batch. Each branch keeps its own prefix and decodes a new suffix from its cut.',
       '四行输入合批通过<strong>同一个三层起草器</strong>。每条分支保留各自的前缀，从对应切点开始解码新后缀。'),
-    t('These <b>five paths</b> share a tree with 30 nodes including the anchor. Here we keep the full first draft, prune six repair nodes and verify the remaining <b>24 nodes in one pass</b>.',
-      '示例中，<strong>五条路径</strong>合树后连同锚点共有 30 个节点。保留完整首轮草稿，剪去虚线标出的 6 个修复节点，余下 <strong>24 个节点一次送验</strong>。')
+    t('The <b>five paths</b> share prefixes. In this eight-token example, all <b>30 nodes</b> fit within the budget of 32, so the target verifies them in one pass.',
+      '这<strong>五条路径</strong>合并共享前缀后，连同锚点共 <strong>30 个节点</strong>。在这个八词示例中，32 个位置足够一次验证整棵树。')
   ];
   const durations=[3600,3500,3600,3800];
   let index=3, playing=false, touched=false, timer=0, deadline=0, remaining=0, effects=[];
@@ -148,24 +148,21 @@
     // Start on the centre line and spread the trunk as repairs branch off.
     const trunk=depth=>cy-dy*cuts.filter(cut=>cut<depth).length/2;
     verify+=wave(node(rootX,cy,'blue'),990);
-    function chain(b,level,keep,color){
+    function chain(b,level,color){
       const lane=cy+(level-2)*dy;
       for(let i=b;i<block.length;i++){
-        const x=rootX+i*dx, tail=i>=keep;
+        const x=rootX+i*dx;
         const y=level?lane:trunk(i+1);
         const edge=line(x,(!level||i===b)?trunk(i):lane,x+dx,y);
-        const solid=path(edge,color)+node(x+dx,y,color);
-        const removed=path(edge,'sub','stroke-dasharray="2 3"')+node(x+dx,y,'line');
-        verify+=wave(tail?removed+'<g data-run="prune" data-delay="1860" data-ms="360" opacity="0">'+solid+'</g>':solid,1030+i*78,190);
+        verify+=wave(path(edge,color)+node(x+dx,y,color),1030+i*78,190);
       }
     }
-    chain(0,0,block.length,'blue');
-    // Four non-crossing forks. Drop six unique leaves/tails for the 24-row pass.
-    cuts.slice().sort((a,b)=>b-a).forEach((b,i)=>chain(b,i+1,[7,8,6,5][i],'purple'));
+    chain(0,0,'blue');
+    cuts.slice().sort((a,b)=>b-a).forEach((b,i)=>chain(b,i+1,'purple'));
     verify+=wire(line(forkX+forkW+2,cy,budgetX-2,cy),'green',2130,150);
     verify+=wave(rect(budgetX,verifyY,budgetW,verifyH,10,'tile','stroke="var(--line)"')+
-      txt(budgetX+budgetW/2,cy-9,narrow?'24/32':'24 / 32',narrow?15:20,'ink',650)+
-      txt(budgetX+budgetW/2,cy+12,t(narrow?'Prune':'Pruning budget','剪枝预算'),fs-1,'muted'),2160);
+      txt(budgetX+budgetW/2,cy-9,narrow?'30/32':'30 / 32',narrow?15:20,'ink',650)+
+      txt(budgetX+budgetW/2,cy+12,t(narrow?'Nodes':'Nodes used','验证节点'),fs-1,'muted'),2160);
     verify+=wire(line(budgetX+budgetW+2,cy,targetX-2,cy),'green',2420,150);
     verify+=wave(rect(targetX,verifyY,W-targetX,verifyH,10,'mint','stroke="var(--green)" stroke-opacity=".44"')+
       txt((targetX+W)/2,cy-9,narrow?'Qwen3-4B':t('Target · Qwen3-4B','目标模型 · Qwen3-4B'),narrow?13:16,'green',650)+
@@ -182,9 +179,7 @@
       g.style.opacity=n>index?'.32':'1';
       if(n!==index||!animate||reduce.matches)continue;
       for(const el of g.querySelectorAll('[data-run]')){
-        const frames=el.dataset.run==='prune'
-          ? [{opacity:1},{opacity:0}]
-          : el.dataset.run==='travel'
+        const frames=el.dataset.run==='travel'
           ? [{offsetDistance:'0%',opacity:1},{offsetDistance:'97%',opacity:1},{offsetDistance:'100%',opacity:0}]
           : el.dataset.run==='wire'
           ? [{strokeDasharray:'1 1',strokeDashoffset:1},{strokeDasharray:'1 1',strokeDashoffset:0}]

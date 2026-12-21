@@ -251,12 +251,9 @@ output{font:600 15px var(--mono);color:var(--blue)}
 .merged{opacity:0;pointer-events:none}
 #tree-count{font-size:14px;line-height:1.65;margin:8px 0}
 #tree-count strong{font-size:20px}
-#tree-count b{background:var(--sky);color:var(--blue);border-radius:16px;padding:4px 8px}
 #node-info{padding:15px 18px;background:var(--tile);border-radius:12px;line-height:1.8;font-size:14px;color:var(--muted)}
 #node-info code{font-size:13px;color:var(--ink)}
 #node-info div:first-child code{font-size:15px;font-weight:600;margin-right:8px}
-#budget-votes{display:flex;gap:3px;justify-content:space-evenly;color:var(--muted);text-align:center;font-size:14px;margin-top:20px}
-#budget-votes b{display:block;color:var(--ink);font-variant-numeric:tabular-nums}
 #race{margin-top:22px}
 #race>div{margin-bottom:22px}
 #race>div>div:first-child{display:flex;justify-content:space-between;gap:6px 18px;flex-wrap:wrap;font-size:14px}
@@ -370,7 +367,6 @@ footer{border-top:1px solid var(--line);display:flex;justify-content:space-betwe
   .cut-facts{gap:4px;font-size:13px}
   .cut-facts small{font-size:12px}
   .node{font-size:12px}
-  #budget-votes{font-size:12px}
   .key{font-size:12px;gap:8px}
   #tree-panel .tree-scroll{margin-inline:-7px}
   #node-info{font-size:12px;padding-inline:10px;overflow-wrap:anywhere}

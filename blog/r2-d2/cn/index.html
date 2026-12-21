@@ -17,14 +17,14 @@
   <meta name="twitter:card" content="summary_large_image">
   <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
   <link rel="icon" href="../assets/figures/logo.svg">
-  <link rel="stylesheet" href="../assets/css/site.css?v=nine">
+  <link rel="stylesheet" href="../assets/css/site.css?v=prefix32">
   <link rel="stylesheet" href="../assets/css/pipeline.css?v=story1">
   <script defer src="../assets/data/results.js?v=nine"></script>
   <script defer src="../assets/js/page.js?v=sentence2"></script>
   <script defer src="../assets/js/round.js?v=training2"></script>
   <script defer src="../assets/js/cuts.js?v=weights"></script>
-  <script defer src="../assets/js/pipeline.js?v=four8mix"></script>
-  <script defer src="../assets/js/tree.js?v=sentence1"></script>
+  <script defer src="../assets/js/pipeline.js?v=prefix32"></script>
+  <script defer src="../assets/js/tree.js?v=prefix32"></script>
   <script defer src="../assets/js/results.js?v=nine"></script>
 </head>
 <body id="top">
@@ -127,7 +127,7 @@
         <button class="icon" type="button" id="flow-next" aria-label="下一步">›</button>
       </div>
     </div>
-    <div id="flow-art" role="img" aria-label="五层起草器提出八个 token。三层第二轮起草器合批处理四个切点。四条修复分支与首轮草稿共五条路径，合树剪枝后一次送验。"></div>
+    <div id="flow-art" role="img" aria-label="五层起草器提出八个 token。三层第二轮起草器合批处理四个切点。四条修复分支与首轮草稿共五条路径，合并共享前缀后，30 个节点一次送验。"></div>
     <div class="steps" id="flow-steps" role="group" aria-label="推理步骤"></div>
     <figcaption id="flow-note" aria-live="polite"></figcaption>
   </figure>
@@ -177,29 +177,19 @@
 <section class="wrap" id="tree">
   <div class="copy">
     <p class="kicker">05 · 分配验证预算</p>
-    <h2>哪些前缀值得交给目标模型？</h2>
-    <p>即使共享锚点，五条各含 16 个 token 的路径最多仍会占用 <strong>81 行</strong>。我们先合并重复前缀，再决定剩下的树里哪些部分值得送验。</p>
-    <p>第一份草稿和四条修复分支经常给出相同的结果。只要前缀完全相同，目标模型就只需计算一次。即使发生了第一次分叉，部分分支仍能继续共享节点。但不同前缀即使末尾 token 一样，也不能合并。</p>
-    <p>我们为锚点和 16 个原始 token 保留 17 行。每条修复分支从切点开始最多提出 10 个新位置。选用 24 行或 32 行验证时，剩余空间分别可以容纳 <b>7 或 15</b> 个去重后的修复节点。</p>
+    <h2>32 个位置，留给哪些节点？</h2>
+    <p>我们先<strong>完整保留首轮草稿</strong>。锚点和 16 个草稿 token 占去 17 个位置，还能送验 <strong>15 个修复节点</strong>。把四条修复分支接到同一棵树上，只要从起点到当前 token 的前缀完全相同，就只占一个位置。</p>
+    <p>一个节点能被接收，前面的 token 也得全部通过。例如，要接收“R2 - D2 is good”里的“good”，目标模型必须先接受“R2 - D2 is”。所以我们给<strong>整段前缀</strong>打分。</p>
+    <p>我们分别用五条路径给出的概率，从起点一路乘到候选节点，再对五个得分加权平均。图中每条路径各占 20%。得分越高，整段前缀就越有希望被接收。我们选出得分最高的 15 个修复节点，连同完整的首轮草稿一次送验。</p>
   </div>
   <figure class="panel" id="tree-panel">
-    <div class="toolbar"><h3>五条路径，一棵树</h3><div class="segments" id="tree-mode"><button>分支</button><button>合并</button><button>24</button><button>32</button><button aria-pressed="true">自动</button></div></div>
+    <div class="toolbar"><h3>五条路径，一棵树</h3><div class="segments" id="tree-mode"><button>五条路径</button><button>合并前缀</button><button aria-pressed="true">保留 32 个</button></div></div>
     <div class="key" id="tree-key"></div>
     <div class="tree-scroll"><div id="tree-art"></div></div>
-    <div class="slider-row"><label for="path-p">后缀置信度</label><input id="path-p" type="range" min="40" max="99" value="95"><output id="path-p-value" for="path-p">0.95</output></div>
     <div id="tree-count"></div>
-    <div id="node-info"></div>
-    <figcaption>这里把例句扩展到 16 个位置，分支和分数用于演示。点选一个词即可查看整段前缀。调低后缀置信度，观察自动预算何时从 32 行降到 24 行。</figcaption>
+    <div id="node-info" aria-live="polite"></div>
+    <figcaption>点选任意 token，查看它的完整前缀和五条路径给出的得分。灰色节点不送验。图中的分支和概率用于演示。</figcaption>
   </figure>
-  <div class="copy">
-    <h3>看抵达节点的整条路径</h3>
-    <p>一个 token 的概率即使高达 0.95，如果它的前缀概率只有 0.10，这个视角下整条路径的得分也只有 0.095。另一个 token 的概率为 0.60，前缀概率为 0.80，整条路径就能得到 0.48。后者更可能被用到。</p>
-    <p>每份草稿都为候选路径提供一个视角。我们先<b>在每个视角内部沿路径连乘</b>，再对五个乘积求平均。按得分选取预算内的额外前缀，每个入选节点的祖先都在树中。目标模型用树形注意力掩码，在一次前向中验证所有保留路径。</p>
-    <h3>五个视角怎样决定用 24 行还是 32 行？</h3>
-    <p>一个视角要给某条边打分，前一个 token 必须相同。修复视角还要覆盖这一位置，且切点之前的内容必须与候选路径一致。缺失值用该边上可用视角的均值填充。复用局部 Markov 分数不会合并不同的目标模型上下文。</p>
-    <p>每个视角先把新增八个节点的前缀得分相加，再扣除小树预计推进量的 1.5%，作为扩容的决策门槛。若五个视角中最大的可能收益超过最大的可能损失，就选 32 行，否则选 24 行。</p>
-    <div id="budget-votes"></div>
-  </div>
 </section>
 <section class="wrap" id="results">
   <div class="copy">
