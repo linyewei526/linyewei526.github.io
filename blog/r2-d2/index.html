@@ -17,7 +17,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
   <link rel="icon" href="assets/figures/logo.svg">
-  <link rel="stylesheet" href="assets/css/site.css?v=story1">
+  <link rel="stylesheet" href="assets/css/site.css?v=overview2">
   <link rel="stylesheet" href="assets/css/pipeline.css?v=story1">
   <script defer src="assets/data/results.js"></script>
   <script defer src="assets/js/page.js?v=sentence2"></script>
@@ -60,11 +60,25 @@
   </figure>
   <p class="legend wide">For illustration, each space-separated item counts as one token. This greedy example shows eight tokens and one repair. The evaluated model drafts 16 tokens and runs four repairs in parallel.</p>
 </div>
+<section class="wrap" id="overview">
+  <div class="copy">
+    <h2>One mistake can waste a whole suffix</h2>
+    <p>The first drafter proposes “R2 - D2 <strong>are</strong> good with hidden states”. The target would accept “R2 - D2” and supply <strong>is</strong> at the fourth position. Even though the next word, <strong>good</strong>, is right, it follows the wrong prefix. This round would stop after four output tokens.</p>
+    <p>Before verification, the second drafter keeps the first three tokens and rewrites the suffix. It proposes “R2 - D2 <strong>is</strong> good <strong>for speculative decoding</strong>”. The target can now accept all eight tokens and add a period. A single verification pass advances <strong>nine tokens</strong>.</p>
+    <p>The catch is that the true error is still unknown. We start with a five-layer <a href="#ref-dspark">DSpark</a> drafter, estimate several places to restart, and run a separate three-layer drafter on those alternatives as a batch. We keep the original draft as a fallback.</p>
+  </div>
+  <div class="pipeline">
+    <div class="pipe first"><b>First draft</b><span>16 tokens + states</span></div>
+    <div class="pipe second"><b>4 repair masks</b><span>One batched pass</span></div>
+    <div class="pipe"><b>Prefix tree</b><span>First + four repairs</span></div>
+    <div class="pipe last"><b>Target</b><span>One verification pass</span></div>
+  </div>
+</section>
 <section class="wrap" id="fusion">
   <div class="copy">
     <p class="kicker">01 · Confidence-weighted fusion</p>
     <h2>What survives the mask?</h2>
-    <p id="overview">In the example above, the first drafter gets <strong>are</strong> wrong and <strong>good</strong> right. Verification stops at the first mismatch. The target accepts “R2 - D2” and supplies “is”, so the round advances just four tokens. How can we change the verb without losing what the drafter already knows about the rest of the sentence?</p>
+    <p>How can we change “are” to “is” without losing the clues that helped the first drafter predict “good”?</p>
     <p>We took inspiration from <a href="https://arxiv.org/abs/2510.11052">Latent Refinement Decoding</a> for diffusion language models. It lets a masked position carry information into the next step by mixing a mask embedding with a probability-weighted average of token embeddings. R2-D2 carries forward the first drafter’s <strong>hidden state</strong>. Remasking frees the second drafter to choose another word. Reusing the state makes the computation deeper at that position, with three more layers refining what the first five computed.</p>
     <p>At position <i>i</i>, the first drafter proposes a token <i>d<sub>1,i</sub></i>. We keep its hidden state <i>H<sub>1,i</sub></i> and the probability <i>p<sub>i</sub></i> of the proposed token after the Markov head adjusts the scores using the preceding token.</p>
     <p><strong>What is <i>C</i>?</strong> It is the sequence of token embeddings after remasking. We keep the tokens before the cut <i>b</i> and replace every token from <i>b</i> onward with MASK. We then look up each token in <i>E</i>, the frozen embedding table shared with the first drafter.</p>
@@ -120,7 +134,7 @@
   <div class="copy">
     <p><strong>What can each position see?</strong> Within a repair branch, every position can read the target context cached from earlier rounds and the entire fixed prefix. Suffix positions can also attend to one another. The fixed prefix cannot read them. With the cut just before “are”, the masked position for “are” can use clues from “good” to its right, while the fixed “D2” cannot read either of them. The four branches never attend to one another.</p>
     <p><strong>Which computations run in parallel?</strong> The second drafter runs three layers in sequence. Each layer processes all positions in all four branches together. Its final RMSNorm output goes straight to the shared LM head. Markov decoding starts with the last retained token (“D2” here), or the anchor if the cut is zero. Each proposed token conditions the next one without another pass through the three layers.</p>
-    <p>We attach each new suffix to its fixed prefix to form a repaired block <i>D₂</i>. The target verifies the full first draft and selected repair prefixes in one pass. In the opening example, the repaired path lets it accept all eight tokens and add a period, advancing <strong>nine tokens</strong>. To make that possible, the second drafter must learn both to change “are” and to reproduce “good”.</p>
+    <p>We attach each new suffix to its fixed prefix to form a repaired block <i>D₂</i>. The target verifies the full first draft and selected repair prefixes in one pass. To recover the full sentence in the opening example, the second drafter has to learn both to change “are” and to reproduce “good”.</p>
   </div>
 </section>
 <section class="wrap" id="training">

@@ -91,6 +91,13 @@ details[open]>summary:after{content:'−'}
 }
 @media(max-width:359px){#fusion .equations{font-size:16px}}
 .equations small{color:var(--muted);white-space:nowrap}
+.pipeline{display:grid;grid-template-columns:repeat(4,1fr);gap:32px;margin-top:34px;text-align:center}
+.pipe{position:relative;display:grid;gap:6px;background:var(--panel);padding:22px 7px;border-radius:16px;align-content:center}
+.pipe.first{color:var(--blue);background:var(--sky)}
+.pipe.second{color:var(--purple);background:var(--lilac)}
+.pipe.last{color:var(--green);background:var(--mint)}
+.pipe span{font-size:13px}
+.pipe:not(:last-child):after{content:'→';position:absolute;right:-26px;align-self:center;color:var(--muted);font-size:20px}
 .panel{background:var(--panel);border:1px solid var(--rule);border-radius:25px;margin:34px auto;padding:24px 28px;font-size:15px;font-variant-numeric:tabular-nums}
 .hero-demo #play{min-width:108px}
 .hero-demo{box-shadow:var(--shadow);margin-top:0;margin-bottom:14px;background:linear-gradient(140deg,color-mix(in srgb,var(--sky) 16%,var(--panel)),color-mix(in srgb,var(--lilac) 12%,var(--panel)))}
@@ -328,6 +335,13 @@ footer{border-top:1px solid var(--line);display:flex;justify-content:space-betwe
   .lead-link{font-size:14px}
   .copy{font-size:17px}
   .copy p{margin:14px 0}
+  .pipeline{grid-template-columns:1fr 1fr;gap:24px;font-size:14px}
+  .pipe{padding:13px 4px}
+  .pipe span{font-size:12px}
+  .pipe:not(:last-child):after{right:-22px}
+  .pipe:nth-child(2):after{content:'↓';right:0;left:0;bottom:-22px}
+  .pipe:nth-child(3){grid-area:2/2}
+  .pipe:nth-child(3):after{content:'←';right:auto;left:-22px}
   .panel{padding:17px 15px;border-radius:20px}
   .hero-demo{margin-top:0}
   .hero-demo #play{min-width:95px}
@@ -402,6 +416,7 @@ footer{border-top:1px solid var(--line);display:flex;justify-content:space-betwe
   .sections{justify-content:space-between}
   .sections a{padding-inline:5px}
   nav .back{font-size:11.5px}
+  .pipe span{font-size:11px}
 }
 @media(max-width:375px){
   nav .brand img{display:none}

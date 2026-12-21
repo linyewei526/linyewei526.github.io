@@ -17,7 +17,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
   <link rel="icon" href="../assets/figures/logo.svg">
-  <link rel="stylesheet" href="../assets/css/site.css?v=story1">
+  <link rel="stylesheet" href="../assets/css/site.css?v=overview2">
   <link rel="stylesheet" href="../assets/css/pipeline.css?v=story1">
   <script defer src="../assets/data/results.js"></script>
   <script defer src="../assets/js/page.js?v=sentence2"></script>
@@ -60,11 +60,25 @@
   </figure>
   <p class="legend wide">示例按空格划分，将每一格视为一个 token。这里用 8 个 token 和一条修复分支演示贪心解码。实测时每轮起草 16 个 token，并行生成 4 条修复分支。</p>
 </div>
+<section class="wrap" id="overview">
+  <div class="copy">
+    <h2>一个错误，为什么会浪费整段后缀？</h2>
+    <p>第一轮草稿是“R2 - D2 <strong>are</strong> good with hidden states”。如果现在就验证，目标模型会接受“R2 - D2”，在第 4 个位置补出 <strong>is</strong>。下一个词 <strong>good</strong> 虽然猜对了，却接在错误的前缀上。这一轮只能推进 4 个 token。</p>
+    <p>在验证之前，第二个起草器保留前三个 token，重新起草后缀，得到“R2 - D2 <strong>is</strong> good <strong>for speculative decoding</strong>”。这次目标模型可以接受全部 8 个 token，再补出一个英文句点。一次验证就推进了 <strong>9 个 token</strong>。</p>
+    <p>困难在于，此时还不知道真正的错误在哪里。我们先用五层 <a href="#ref-dspark">DSpark</a> 起草器生成完整草稿，估计几个值得重新起草的位置，再用一个独立的三层起草器把这些分支合批处理。第一份草稿始终保留。</p>
+  </div>
+  <div class="pipeline">
+    <div class="pipe first"><b>首次起草</b><span>16 个候选与隐藏状态</span></div>
+    <div class="pipe second"><b>4 种遮蔽方式</b><span>一次合批前向</span></div>
+    <div class="pipe"><b>前缀树</b><span>原草稿与四条修复分支</span></div>
+    <div class="pipe last"><b>目标模型</b><span>一次前向验证</span></div>
+  </div>
+</section>
 <section class="wrap" id="fusion">
   <div class="copy">
     <p class="kicker">01 · 置信度加权融合</p>
     <h2>遮蔽 token 后，还能留下什么？</h2>
-    <p id="overview">开头的例子里，第一轮把 <strong>is</strong> 写成了 <strong>are</strong>，紧跟着的 <strong>good</strong> 却猜对了。验证在第一个错误处截止，目标模型接收“R2 - D2”并补出“is”，这一轮只能推进四个 token。能不能改掉动词，同时保留第一轮对后文的判断？</p>
+    <p>怎样把“are”改成“is”，同时保留第一轮猜对“good”时用到的线索？</p>
     <p>我们的灵感来自扩散语言模型中的 <a href="https://arxiv.org/abs/2510.11052">Latent Refinement Decoding</a>。它把候选词的嵌入按预测概率加权平均，再与 MASK 嵌入混合。这样，即使一个位置仍被遮住，下一轮也能利用上一轮对这个位置的判断。R2-D2 传递的是第一轮起草器的<strong>隐藏状态</strong>。重新遮蔽让第二轮有机会换一个词，复用状态则加深了这个位置的推理。前五层已经算出的信息，可以交给后三层继续细化。</p>
     <p>第一轮起草在位置 <i>i</i> 提出 token <i>d<sub>1,i</sub></i>。我们保留该位置的隐藏状态 <i>H<sub>1,i</sub></i>，以及 Markov 头根据前一个 token 修正词表分数后，实际选中这个 token 的概率 <i>p<sub>i</sub></i>。</p>
     <p><strong><i>C</i> 是什么？</strong>它是重新遮蔽后的 token 嵌入序列。选定切点 <i>b</i> 后，保留它之前的 token，从 <i>b</i> 开始全部替换成 MASK。然后逐个查表，得到每个位置的嵌入 <i>C<sub>i</sub></i>。这里的 <i>E</i> 是与第一轮起草器共享的冻结词嵌入表。</p>
@@ -120,7 +134,7 @@
   <div class="copy">
     <p><strong>每个位置能看到什么？</strong> 在同一条分支内，所有位置都能读取此前缓存的目标模型上下文和完整的固定前缀。后缀各位置还能双向交换信息，固定前缀则不受后缀影响。以从“are”开始重起草为例，“are”所在的位置可以利用右侧“good”保留下来的线索，前缀里的“D2”则看不到它们。四条分支之间也互不可见。</p>
     <p><strong>哪些计算可以并行？</strong> 第二轮起草器依次执行三层，每层同时处理四条分支的所有位置。最后一层经过 RMSNorm 后直接接入共享 LM head。Markov 解码从最后一个保留的 token（这里是“D2”）开始，切点为 0 时从锚点开始。每个新 token 都为下一个 token 提供条件，三层主干只需计算一次。</p>
-    <p>每条新后缀接回各自的固定前缀，就得到一份修复草稿 <i>D₂</i>。目标模型一次验证完整首轮草稿和选中的修复前缀。回到开头的例子，目标模型可以沿着修复后的路径接收全部八个 token，再补一个句号，一轮推进<strong>九个 token</strong>。这要求第二轮起草器既能把“are”改为“is”，也能把同样被遮住的“good”写回来。</p>
+    <p>每条新后缀接回各自的固定前缀，就得到一份修复草稿 <i>D₂</i>。目标模型一次验证完整首轮草稿和选中的修复前缀。要还原开头例子中的整句话，第二轮起草器既能把“are”改为“is”，也能把同样被遮住的“good”写回来。</p>
   </div>
 </section>
 <section class="wrap" id="training">
