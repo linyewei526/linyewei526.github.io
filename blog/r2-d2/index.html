@@ -7,7 +7,7 @@
   <meta name="author" content="Linye Wei">
   <meta name="author" content="Puyang Hong">
   <meta name="author" content="Meng Li">
-  <meta name="description" content="Explore R2-D2 with interactive examples of confidence-weighted fusion, complementary cuts and budgeted tree verification on Qwen3-4B.">
+  <meta name="description" content="Explore R2-D2 with interactive examples of confidence-weighted fusion, cut selection and budgeted tree verification on Qwen3-4B.">
   <link rel="canonical" href="https://linyewei526.github.io/blog/r2-d2/">
   <link rel="alternate" hreflang="en" href="https://linyewei526.github.io/blog/r2-d2/">
   <link rel="alternate" hreflang="zh-CN" href="https://linyewei526.github.io/blog/r2-d2/cn/">
@@ -22,7 +22,7 @@
   <script defer src="assets/data/results.js?v=nine"></script>
   <script defer src="assets/js/page.js?v=sentence2"></script>
   <script defer src="assets/js/round.js?v=training2"></script>
-  <script defer src="assets/js/cuts.js?v=four8"></script>
+  <script defer src="assets/js/cuts.js?v=weights"></script>
   <script defer src="assets/js/pipeline.js?v=four8mix"></script>
   <script defer src="assets/js/tree.js?v=sentence1"></script>
   <script defer src="assets/js/results.js?v=nine"></script>
@@ -154,10 +154,13 @@
 <section class="wrap" id="cuts">
   <div class="copy">
     <p class="kicker">04 · Choosing where to restart</p>
-    <h2>Four chances to cover an unknown error</h2>
-    <p>If two tokens are equally uncertain, the earlier one deserves more attention. An error there would block both. Following <a href="#ref-loop">D-Loop</a>, we multiply the estimated chance of reaching a position by the uncertainty at it.</p>
+    <h2>Where should the four repairs start?</h2>
+    <p>In our example, the first error is “<strong>are</strong>” at position 3. Start at 2 and the second drafter can still write “D2 is”. Start at 4 and “are” is already fixed in the prefix. However good the new suffix is, the branch cannot get past that error.</p>
+    <p><a href="#ref-loop">D-Loop</a> with four cuts picks the four most likely first errors. Its score estimates the chance that the earlier tokens all pass and the token at position <i>i</i> fails.</p>
     <p class="math">s<sub>i</sub> = (1 − p<sub>i</sub>) ∏<sub>j &lt; i</sub> p<sub>j</sub></p>
-    <p>The four largest scores can cluster together. R2-D2 locks in the two highest scores among positions 0–7. It then searches the entire block for two more cuts that complement the first pair.</p>
+    <p><strong class="blue">First two cuts.</strong> We use the D-Loop score to pick the two highest-scoring positions among the first eight tokens.</p>
+    <p><strong class="violet">Two more cuts.</strong> To give earlier starts credit, we spread each first-error score across the cuts we would sample in training. In the example below, position 3 starts with a score of 66.6%. Cuts 1, 2 and 3 each receive 22.2 percentage points.</p>
+    <p>Each position <i>i</i> above zero shares its score equally among cuts 1 through <i>i</i>. Position 0 keeps its own score. We sum the contributions at each cut, normalize the totals and use these weights to choose two more cuts across the full block.</p>
   </div>
   <figure class="panel">
     <div class="toolbar"><h3>Choose four cuts</h3><div class="segments" id="cut-mode"><button>D-Loop K=4</button><button aria-pressed="true">R2-D2</button></div></div>
@@ -168,13 +171,7 @@
     <figcaption>Indices start at 0. The first eight positions use the same example, with <b>are</b> at index 3. Select any of the 16 columns and adjust its probability to compare the policies.</figcaption>
   </figure>
   <div class="copy">
-    <h3>From likely errors to useful cuts</h3>
-    <p>A repair can start before the mistake. In training, if the first error is at position 7, each cut from 1 through 7 is equally likely. So a score of 0.35 at 7 contributes 0.05 to each of those cuts. We repeat this for every possible first error, assign position 0 its own mass, and normalize. The purple bars show the resulting weights.</p>
-    <h3>How we compare the remaining 91 pairs</h3>
-    <p>We use the product of First probabilities between two cuts as a proxy for similarity. Crossing two positions with probabilities 0.99 and 0.98 gives 0.9702. Replace 0.98 with 0.40 and it drops to 0.396. No target verdict enters the calculation.</p>
-    <div class="math">K(a,b) = ∏<sub>min(a,b) ≤ j &lt; max(a,b)</sub> p<sub>j</sub></div>
-    <p>Let <i>w</i> be the normalized training-derived weights and <i>m = K w</i>. Each pair of the remaining 14 positions completes a set <i>S</i> of four. We maximize <i>m<sub>S</sub>ᵀ K<sub>SS</sub>⁻¹ m<sub>S</sub></i>, the reduction in uncertainty about the weighted average under this covariance model. A redundant cut adds little. Ties favor a larger sum of first-error scores.</p>
-    <p>Four cuts give us four chances to repair the draft, but each can add work for the target. If we verify every suffix in full, the extra time can cancel the gain from accepting more tokens.</p>
+    <p>We now have the original draft and four repairs. How much of each repair can we afford to verify?</p>
   </div>
 </section>
 <section class="wrap" id="tree">
@@ -202,10 +199,6 @@
     <p>A view can score an edge when it has the same immediate predecessor token. A repair view must also cover that position and agree with the path up to its own cut. Missing scores use the mean across compatible views for that edge. Sharing a local Markov score never merges two target contexts.</p>
     <p>For each view we sum the prefix scores of the eight extra nodes and subtract 1.5% of the predicted progress of the smaller tree. This is a decision threshold. We choose 32 rows if the largest possible gain exceeds the magnitude of the largest possible loss. Otherwise we keep 24.</p>
     <div id="budget-votes"></div>
-    <h3>What changes at temperature 1?</h3>
-    <p>Greedy verification follows the target’s highest-scoring token at each prefix. At temperature 1, both drafters sample. Each repair uses the first draft’s actual sampled prefix. We assign one legal successor to each shared node so two branches cannot draw different outcomes for the same history.</p>
-    <p>Along the original path we retain DSpark’s <a href="#ref-sampling">probability-ratio test</a> and its residual draw on rejection. At repair-only prefixes we sample from the target. Every submitted branch is compared with the same successor table. We take the longest continuous match and the target’s next token.</p>
-    <p>The target can now verify a bounded set of prefixes in one pass. The remaining question is whether the extra tokens we accept outweigh the time spent drafting and verifying them.</p>
   </div>
 </section>
 <section class="wrap" id="results">
@@ -229,12 +222,6 @@
     <div id="result-note" aria-live="polite"></div>
     <figcaption>Select a benchmark to compare all methods. The bars use the same scale in each view. Lower is better for both latency metrics.</figcaption>
   </figure>
-  <div class="copy">
-    <h3>How we measured speed</h3>
-    <p>We ran one request at a time on a single NVIDIA A100 80 GB per run with Qwen3-4B, BF16 and FlashInfer. The first drafter was trained for five epochs. We used the second drafter at update 18,380. The nine benchmarks include all 52,002 instructions in Alpaca.</p>
-    <p>TPF counts output tokens per verification forward. TPOT measures elapsed client time after the first token divided by the remaining token count. We average requests within each benchmark. The server’s round time divides total decode time by the number of decode batches. These figures have different denominators.</p>
-    <p>Speedup divides autoregressive TPOT by method TPOT on the same benchmark and at the same temperature. We then average the speedups with equal weight per benchmark. The comparison measures decoding efficiency only.</p>
-  </div>
 </section>
 <section class="wrap" id="citation"><div class="copy">
   <h2>Further reading</h2>

@@ -63,7 +63,7 @@ function selectMasks(p) {
     $('cut-value').textContent=p[current].toFixed(2);
     $('cut-label').textContent=t('Position ','位置 ')+current+' · '+R2.example.block[current]+' · p';
     $('cut-facts').innerHTML=(ours?
-      '<b class="blue">'+t('Locked ','锁定 ')+locked.join(', ')+'</b>　<b class="violet">'+t('Complementary ','互补 ')+added.join(', ')+'</b>':
+      '<b class="blue">'+t('First two ','前两点 ')+locked.join(', ')+'</b>　<b class="violet">'+t('By weight ','加权选点 ')+added.join(', ')+'</b>':
       '<b class="blue">Top 4　'+standard.join(', ')+'</b>')+
       '<small>i = '+current+'　'+t('Error ','首错 ')+pct(s[current])+'　'+t('Weight ','权重 ')+pct(w[current])+'</small>';
   }

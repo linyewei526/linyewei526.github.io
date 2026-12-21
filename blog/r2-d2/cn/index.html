@@ -7,7 +7,7 @@
   <meta name="author" content="韦临烨">
   <meta name="author" content="洪朴阳">
   <meta name="author" content="李萌">
-  <meta name="description" content="通过交互图解了解 R2-D2 的置信度加权融合、互补切点和验证树，并查看 Qwen3-4B 实测结果。">
+  <meta name="description" content="通过交互图解了解 R2-D2 的置信度加权融合、切点选择和验证树，并查看 Qwen3-4B 实测结果。">
   <link rel="canonical" href="https://linyewei526.github.io/blog/r2-d2/cn/">
   <link rel="alternate" hreflang="en" href="https://linyewei526.github.io/blog/r2-d2/">
   <link rel="alternate" hreflang="zh-CN" href="https://linyewei526.github.io/blog/r2-d2/cn/">
@@ -22,7 +22,7 @@
   <script defer src="../assets/data/results.js?v=nine"></script>
   <script defer src="../assets/js/page.js?v=sentence2"></script>
   <script defer src="../assets/js/round.js?v=training2"></script>
-  <script defer src="../assets/js/cuts.js?v=four8"></script>
+  <script defer src="../assets/js/cuts.js?v=weights"></script>
   <script defer src="../assets/js/pipeline.js?v=four8mix"></script>
   <script defer src="../assets/js/tree.js?v=sentence1"></script>
   <script defer src="../assets/js/results.js?v=nine"></script>
@@ -154,10 +154,13 @@
 <section class="wrap" id="cuts">
   <div class="copy">
     <p class="kicker">04 · 选择重起草位置</p>
-    <h2>四个切点，覆盖尚未揭晓的错误</h2>
-    <p>如果有两个位置同样不确定，较早的位置更值得关注。它一旦出错，后一个位置也无法被接收。沿用 <a href="#ref-loop">D-Loop</a> 的思路，我们将到达某个位置的概率与该位置的不确定性相乘，估计它成为首错的可能性。</p>
+    <h2>四条分支分别从哪里重起草？</h2>
+    <p>例句中的首错是位置 3 的“<strong>are</strong>”。从位置 2 提前起草，第二轮仍有机会写出“D2 is”。如果晚一步，从位置 4 开始，“are”就已经留在固定前缀里了。后缀写得再好，这条分支也无法通过位置 3 的验证。</p>
+    <p><a href="#ref-loop">D-Loop</a> 在选取四个切点时，直接挑出最可能出现首错的四个位置。下式的分数估计的是前面的 token 全部通过、恰好在位置 <i>i</i> 首次出错的可能性。</p>
     <p class="math">s<sub>i</sub> = (1 − p<sub>i</sub>) ∏<sub>j &lt; i</sub> p<sub>j</sub></p>
-    <p>最高的四个分数有时挤在一起。R2-D2 先锁定位置 0–7 中得分最高的两个切点，再从全块联合选出另外两个，与前两点形成互补。</p>
+    <p><strong class="blue">前两个切点。</strong> 沿用 D-Loop 的首错分数，在位置 0–7 中选出得分最高的两个位置。</p>
+    <p><strong class="violet">另外两个切点。</strong> 考虑到提前起草也能修复错误，我们按训练时的切点采样规则分摊首错分数。以下图的初始值为例，位置 3 的首错分数约为 66.6%，切点 1、2、3 各分得 22.2 个百分点。</p>
+    <p>对每个可能的首错位置 <i>i &gt; 0</i>，我们都把它的分数均分给切点 1 到 <i>i</i>。位置 0 的分数只留给自身。把各切点收到的分数累加、归一化，再用这些权重从整个草稿块中选出另外两个切点。</p>
   </div>
   <figure class="panel">
     <div class="toolbar"><h3>四个切点如何选</h3><div class="segments" id="cut-mode"><button>D-Loop K=4</button><button aria-pressed="true">R2-D2</button></div></div>
@@ -168,13 +171,7 @@
     <figcaption>横轴是从 0 开始的位置索引。前八个位置沿用上面的例句，<b>are</b> 的索引为 3。任选 16 列中的一列，调整概率对比两种策略。</figcaption>
   </figure>
   <div class="copy">
-    <h3>从可能的首错推到有用的切点</h3>
-    <p>重起草可以提前开始。训练时若首错在位置 7，切点 1 到 7 等可能。因此位置 7 的首错分数若为 0.35，就给这七个切点各贡献 0.05。对所有可能的首错做同样的分摊，位置 0 的质量只留给自身，最后归一化。图中紫色柱表示得到的切点权重。</p>
-    <h3>剩余的 91 对候选怎样比较？</h3>
-    <p>我们用两个切点之间的 First 概率连乘近似两种条件前缀的相似性。跨过概率为 0.99 和 0.98 的两处，相似度为 0.9702。如果把 0.98 换成 0.40，相似度就降到 0.396。这里没有使用目标模型的验证结果。</p>
-    <div class="math">K(a,b) = ∏<sub>min(a,b) ≤ j &lt; max(a,b)</sub> p<sub>j</sub></div>
-    <p>记归一化后的权重为 <i>w</i>，令 <i>m = K w</i>。从剩余 14 个位置任选两点，补全四点集合 <i>S</i>。最大化 <i>m<sub>S</sub>ᵀ K<sub>SS</sub>⁻¹ m<sub>S</sub></i>，即在该协方差模型下，四点对加权平均的不确定性削减量。高度重复的切点贡献较小。得分并列时，优先选择首错分数总和较高的集合。</p>
-    <p>四个切点给了我们四次修复机会，也给目标模型带来了额外工作。如果把每一条后缀都完整送验，多接收几个 token 省下的时间可能又花在验证上。</p>
+    <p>现在有了首轮草稿和四条修复分支。要让多接收的 token 真正换来加速，每条修复分支该送验多长？</p>
   </div>
 </section>
 <section class="wrap" id="tree">
@@ -202,10 +199,6 @@
     <p>一个视角要给某条边打分，前一个 token 必须相同。修复视角还要覆盖这一位置，且切点之前的内容必须与候选路径一致。缺失值用该边上可用视角的均值填充。复用局部 Markov 分数不会合并不同的目标模型上下文。</p>
     <p>每个视角先把新增八个节点的前缀得分相加，再扣除小树预计推进量的 1.5%，作为扩容的决策门槛。若五个视角中最大的可能收益超过最大的可能损失，就选 32 行，否则选 24 行。</p>
     <div id="budget-votes"></div>
-    <h3>温度为 1 时怎样验收？</h3>
-    <p>贪心验证时，每个前缀沿目标模型最高分的 token 前进。温度为 1 时，两轮起草都采样，修复分支读取第一轮实际采出的前缀。每个共享节点只产生一个合法后继，避免相同历史得到不同的验证结果。</p>
-    <p>原草稿路径沿用 DSpark 的<a href="#ref-sampling">概率比验收</a>，拒绝时从剩余分布抽样。修复分支独有的前缀直接从目标分布抽样。所有提交的分支都对照同一份后继表，采纳最长连续匹配及目标模型的下一个 token。</p>
-    <p>这样，目标模型一次前向就能验证预算内的所有前缀。最终要看的是，多接收的 token 能否抵消额外起草和验证的时间，让每个输出 token 的耗时真正下降。</p>
   </div>
 </section>
 <section class="wrap" id="results">
@@ -229,12 +222,6 @@
     <div id="result-note" aria-live="polite"></div>
     <figcaption>选中数据集以比较各方案。每个视图中所有条形使用相同标尺。两项耗时指标均越低越好。</figcaption>
   </figure>
-  <div class="copy">
-    <h3>测评口径</h3>
-    <p>每次评测在单张 NVIDIA A100 80 GB 上运行，目标模型为 Qwen3-4B，采用 BF16、FlashInfer，并发为 1。第一次起草使用训练 5 轮的权重，第二次使用第 18,380 步的权重。评测覆盖九个数据集，其中 Alpaca 包含全部 52,002 条指令。</p>
-    <p>TPF 表示每次验证前向推进的输出 token 数。TPOT 用客户端收到首个 token 至流结束的耗时除以后续 token 数。两项都在库内按请求等权。服务端轮耗时则用完整解码区间总时长除以有效解码批次数，三者的分母不同。</p>
-    <p>加速比等于同库、同温度下自回归解码的 TPOT 除以相应方案的 TPOT，再对各库比值等权平均。此处仅衡量解码效率。</p>
-  </div>
 </section>
 <section class="wrap" id="citation"><div class="copy">
   <h2>参考文献</h2>
