@@ -1,7 +1,7 @@
 'use strict';
 (() => {
   const {$,t,buttons,key,reduce}=R2;
-  const {tasks,measured,dloop}=R2Data;
+  const {tasks,measured}=R2Data;
   const methods=['AR','DSpark',t('R2-D2 + D-Loop cuts','R2-D2 + D-Loop 切点'),'R2-D2'];
   const short=['AR','DSpark','R2-D2 (K=4)','R2-D2'];
   const colors=['muted','blue','lavender','purple'];
@@ -39,21 +39,6 @@
      '<br><b class="violet">'+t('R2-D2 vs. DSpark','R2-D2 相对 DSpark')+' '+ratio.toFixed(3)+'×</b> '+t('by client TPOT','按客户端 TPOT 计算');
     Array.from($('chart').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===focus)));
   }
-  function table(data) {
-    const ref=dloop[temp].slice(0,n);
-    const methodsForTable=[methods[0],methods[1],t('D-Loop (paper)','D-Loop（论文）'),methods[2],methods[3]];
-    let html='<table><thead><tr><th>'+t('Dataset','数据集')+'</th><th>'+t('Method','方法')+'</th>'+names.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>';
-    data.forEach((row,j)=>{
-      const r=row.slice();r.splice(2,0,[j===n?null:ref[j],null,null,null]);
-      const best=names.map((_,k)=>Math[k===1||k===2?'min':'max'](...row.map(v=>v[k])));
-      r.forEach((values,i)=>{
-        if(j===n&&i===2)return;
-        html+='<tr class="'+(j===n?'mean ':'')+(i===0?'topline':'')+'">'+(i?'':'<th scope="rowgroup" rowspan="'+(j===n?4:5)+'">'+(j===n?t('Mean','平均'):tasks[j])+'</th>')+
-        '<th scope="row">'+methodsForTable[i]+'</th>'+values.map((x,k)=>'<td class="'+(x===best[k]&&i!==2?'best':'')+'">'+format(x,k)+'</td>').join('')+'</tr>';
-      });
-    });
-    $('data-table').innerHTML=html+'</tbody></table>';
-  }
   function render(){
     const avg=measured[temp][n+1], data=measured[temp].slice(0,n).concat([avg]);
     race(avg);
@@ -69,7 +54,7 @@
       b.onclick=b.onfocus=()=>{focus=i;details();};
       b.onmouseenter=()=>{if(matchMedia('(hover:hover)').matches){focus=i;details();}};
     });
-    details();table(data);
+    details();
   }
   render();
 })();

@@ -17,15 +17,15 @@
   <meta name="twitter:card" content="summary_large_image">
   <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
   <link rel="icon" href="assets/figures/logo.svg">
-  <link rel="stylesheet" href="assets/css/site.css?v=readthrough">
+  <link rel="stylesheet" href="assets/css/site.css?v=charts">
   <link rel="stylesheet" href="assets/css/pipeline.css?v=story1">
-  <script defer src="assets/data/results.js"></script>
+  <script defer src="assets/data/results.js?v=charts"></script>
   <script defer src="assets/js/page.js?v=sentence2"></script>
   <script defer src="assets/js/round.js?v=training2"></script>
   <script defer src="assets/js/cuts.js?v=four8"></script>
   <script defer src="assets/js/pipeline.js?v=four8mix"></script>
   <script defer src="assets/js/tree.js?v=sentence1"></script>
-  <script defer src="assets/js/results.js"></script>
+  <script defer src="assets/js/results.js?v=charts"></script>
 </head>
 <body id="top">
 <nav aria-label="Article navigation">
@@ -229,12 +229,6 @@
     <div id="chart"></div>
     <div id="result-note" aria-live="polite"></div>
     <figcaption>Select a benchmark to compare all methods. The bars use the same scale in each view. Lower is better for both latency metrics.</figcaption>
-  </figure>
-  <figure class="panel" id="raw">
-    <div class="toolbar"><h3>Full measurements and D-Loop reference</h3><div class="segments temps"><button>Greedy</button><button>T = 1</button></div></div>
-    <div id="data-table" tabindex="0" role="region" aria-label="Benchmark table"></div>
-    <a class="download" href="assets/data/results.csv" download="R2-D2-Qwen3-4B.csv">Download measured results (CSV) ↓</a>
-    <figcaption><a href="#ref-loop">D-Loop</a> acceptance lengths come from the paper’s Table 3. The paper uses its own setup and has no Arena-Hard entry. A slash marks unavailable comparisons. <b>R2-D2 + D-Loop cuts</b> uses our two drafters with the four highest first-error scores across the block, verifying all five paths. It is a separate experiment.</figcaption>
   </figure>
   <div class="copy">
     <h3>How we measured speed</h3>

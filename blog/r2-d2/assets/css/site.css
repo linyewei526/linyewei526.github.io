@@ -102,11 +102,11 @@ h3{font-size:23px;line-height:1.2;letter-spacing:-.026em}
 .toolbar h3{font-size:19px}
 .toolbar.subbar{margin:14px 0}
 .transport{gap:7px}
-.icon,.play,.segments,.segments button,.text-button,.download{border-radius:60px;font-size:13px;font-weight:550}
-.icon,.play,.text-button,.download{background:var(--tile);border:1px solid var(--line);height:34px;padding:0 14px}
+.icon,.play,.segments,.segments button,.text-button{border-radius:60px;font-size:13px;font-weight:550}
+.icon,.play,.text-button{background:var(--tile);border:1px solid var(--line);height:34px;padding:0 14px}
 .play{background:#2f72ed;color:white;border:0}
 .icon{width:34px;padding:0;font-size:23px;line-height:1}
-.icon:hover,.text-button:hover,.download:hover{color:var(--blue);border-color:var(--blue);text-decoration:none}
+.icon:hover,.text-button:hover{color:var(--blue);border-color:var(--blue);text-decoration:none}
 .segments{background:color-mix(in srgb,var(--line) 75%,transparent);padding:3px;gap:2px;max-width:100%}
 .segments button{min-height:29px;padding:5px 14px;color:var(--muted)}
 .segments button[aria-pressed=true]{color:var(--ink);background:var(--tile);box-shadow:0 1px 4px #0002}
@@ -280,36 +280,6 @@ output{font:600 15px var(--mono);color:var(--blue)}
 .bars i{transform-origin:left;animation:enter .4s}
 #result-note{font-size:14px;color:var(--muted);margin:16px 0;line-height:1.8}
 #result-note>b:first-child{color:var(--ink)}
-.download{display:inline-flex;align-items:center}
-#data-table{margin:18px 0}
-table{border-spacing:0;width:100%;font-size:14px;white-space:nowrap}
-th,td{padding:6px 10px;text-align:right}
-th{font-weight:550;text-align:left;color:var(--ink)}
-th[scope=rowgroup]{vertical-align:top}
-thead{position:sticky;top:65px;z-index:1;background:var(--tile);box-shadow:0 1px var(--line)}
-@media(max-width:920px){thead{top:100px}}
-@media(max-width:800px){
-  #data-table table{font-size:12px}
-  #data-table :is(th,td){padding:7px 5px}
-}
-@media(max-width:560px){
-  /* Keep every metric in view by placing each dataset above its methods. */
-  #data-table :is(table,thead,tbody){display:block}
-  #data-table tr{display:grid;grid-template-columns:minmax(0,1fr) 13.5% 20% 20% 18.5%;align-items:center}
-  #data-table :is(th,td){padding:6px 1px}
-  #data-table th[scope=row]{white-space:normal;text-wrap:balance;word-break:keep-all}
-  #data-table :is(th[scope=rowgroup],thead th:first-child){grid-column:1/-1;color:var(--blue);font-weight:650}
-  #data-table .topline>*:not([scope=rowgroup]){border-top:0}
-  #data-table thead th:first-child{padding-bottom:0}
-}
-@media(max-width:380px){
-  #raw{padding-inline:9px}
-  #data-table table{font-size:11px}
-}
-thead th:nth-child(n+3){text-align:right}
-.topline>*{border-top:1px solid var(--line)}
-.mean{background:var(--sky)}
-.best{font-weight:bold;color:var(--ink)}
 .refs{margin:26px 0 42px;padding-left:20px;font-size:16px;line-height:1.5;color:var(--muted)}
 .refs li{margin-bottom:12px;padding-left:6px}
 pre{background:var(--panel);border:1px solid var(--line);padding:19px 22px;font:14px/1.7 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;border-radius:15px}

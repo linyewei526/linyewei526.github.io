@@ -1,6 +1,5 @@
 // Qwen3-4B. T=0, T=1. Last two rows in each block: original eight, then all nine.
 // Methods: AR, DSpark, R2-D2 with D-Loop cuts (K=4), R2-D2. Each record: [TPF, client TPOT, server ms/round, speedup vs AR].
-// External TPF only: Chen et al., D-Loop, arXiv:2610.06011, Table 3.
 window.R2Data = {
   tasks: ["GSM8K", "MATH-500", "AIME25", "HumanEval", "MBPP", "LiveCodeBench", "MT-Bench", "Arena-Hard", "Alpaca"],
   measured: [
@@ -30,6 +29,5 @@ window.R2Data = {
       [[1.0, 9.5289, 6.8561, 1.0], [6.6871, 2.3752, 11.5961, 4.2771], [7.5738, 2.3484, 13.6217, 4.3472], [7.5626, 2.201, 12.4422, 4.6324]],
       [[1.0, 9.426, 6.854, 1.0], [6.3734, 2.532, 11.5905, 4.0543], [7.2176, 2.5219, 13.6509, 4.1087], [7.2085, 2.3515, 12.4404, 4.3865]]
     ]
-  ],
-  dloop: [[10.2, 9.84, 9.09, 7.87, 7.43, 7.34, 5.47, null, 3.76], [8.96, 7.86, 5.46, 7.03, 6.75, 5.16, 4.82, null, 3.52]]
+  ]
 };
