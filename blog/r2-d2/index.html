@@ -133,7 +133,7 @@
   </figure>
   <div class="copy">
     <p><strong>What can each position see?</strong> Within a repair branch, every position can read the target context cached from earlier rounds and the entire fixed prefix. Suffix positions can also attend to one another. The fixed prefix cannot read them. With the cut just before “are”, the masked position for “are” can use clues from “good” to its right, while the fixed “D2” cannot read either of them. The four branches never attend to one another.</p>
-    <p><strong>Which computations run in parallel?</strong> The second drafter runs three layers in sequence. Each layer processes all positions in all four branches together. Its final RMSNorm output goes straight to the shared LM head. Markov decoding starts with the last retained token (“D2” here), or the anchor if the cut is zero. Each proposed token conditions the next one without another pass through the three layers.</p>
+    <p><strong>Which computations run in parallel?</strong> The second drafter runs three layers in sequence. Each layer processes all positions in all four branches together. Its final RMSNorm output goes straight to the shared LM head. Markov decoding starts with the last retained token (“D2” here), or the anchor if the cut is zero. The three-layer second drafter needs only one forward pass.</p>
     <p>We attach each new suffix to its fixed prefix to form a repaired block <i>D₂</i>. The target verifies the full first draft and selected repair prefixes in one pass. To recover the full sentence in the opening example, the second drafter has to learn both to change “are” and to reproduce “good”.</p>
   </div>
 </section>
