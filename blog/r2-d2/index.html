@@ -17,15 +17,15 @@
   <meta name="twitter:card" content="summary_large_image">
   <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
   <link rel="icon" href="assets/figures/logo.svg">
-  <link rel="stylesheet" href="assets/css/site.css?v=charts">
+  <link rel="stylesheet" href="assets/css/site.css?v=nine">
   <link rel="stylesheet" href="assets/css/pipeline.css?v=story1">
-  <script defer src="assets/data/results.js?v=charts"></script>
+  <script defer src="assets/data/results.js?v=nine"></script>
   <script defer src="assets/js/page.js?v=sentence2"></script>
   <script defer src="assets/js/round.js?v=training2"></script>
   <script defer src="assets/js/cuts.js?v=four8"></script>
   <script defer src="assets/js/pipeline.js?v=four8mix"></script>
   <script defer src="assets/js/tree.js?v=sentence1"></script>
-  <script defer src="assets/js/results.js?v=charts"></script>
+  <script defer src="assets/js/results.js?v=nine"></script>
 </head>
 <body id="top">
 <nav aria-label="Article navigation">
@@ -222,8 +222,7 @@
   </figure>
   <figure class="panel" id="result-panel">
     <div class="toolbar"><h3>Benchmark results</h3><div class="segments temps"><button>Greedy</button><button>T = 1</button></div></div>
-    <div class="toolbar subbar"><div class="segments" id="metric"><button>Speedup</button><button>TPF</button><button>TPOT</button><button>Round</button></div>
-      <label class="check"><input type="checkbox" id="alpaca" checked>Include Alpaca</label></div>
+    <div class="toolbar subbar"><div class="segments" id="metric"><button>Speedup</button><button>TPF</button><button>TPOT</button><button>Round</button></div></div>
     <div class="stats" id="stats"></div>
     <div class="key" id="chart-key"></div>
     <div id="chart"></div>
@@ -232,7 +231,7 @@
   </figure>
   <div class="copy">
     <h3>How we measured speed</h3>
-    <p>We ran one request at a time on a single NVIDIA A100 80 GB per run with Qwen3-4B, BF16 and FlashInfer. The first drafter was trained for five epochs. We used the second drafter at update 18,380. The original eight benchmarks and the later 52,002-instruction Alpaca run are shown together by default.</p>
+    <p>We ran one request at a time on a single NVIDIA A100 80 GB per run with Qwen3-4B, BF16 and FlashInfer. The first drafter was trained for five epochs. We used the second drafter at update 18,380. The nine benchmarks include all 52,002 instructions in Alpaca.</p>
     <p>TPF counts output tokens per verification forward. TPOT measures elapsed client time after the first token divided by the remaining token count. We average requests within each benchmark. The server’s round time divides total decode time by the number of decode batches. These figures have different denominators.</p>
     <p>Speedup divides autoregressive TPOT by method TPOT on the same benchmark and at the same temperature. We then average the speedups with equal weight per benchmark. The comparison measures decoding efficiency only.</p>
   </div>

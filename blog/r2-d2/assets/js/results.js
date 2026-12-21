@@ -7,13 +7,13 @@
   const colors=['muted','blue','lavender','purple'];
   const names=['TPF','TPOT',t('Round','轮耗时'),t('Speedup','加速比')];
   const units=['',' ms',' ms','×'];
-  let temp=0,n=9,metric=3,focus=9;
+  const n=tasks.length;
+  let temp=0,metric=3,focus=n;
   const format=(x,m=metric)=>x===null?'/':x.toFixed(2)+units[m];
   const tempSwitch=[...document.querySelectorAll('.temps')].map(el=>buttons(el,0,i=>{
     temp=i;tempSwitch.forEach(show=>show(i));render();
   }));
   buttons($('metric'),0,i=>{metric=[3,0,1,2][i];render();});
-  $('alpaca').onchange=e=>{n=e.target.checked?9:8;focus=n;render();};
   $('chart-key').innerHTML=colors.slice(1).map((c,i)=>key(c,methods[i+1])).join('');
   $('race-key').innerHTML=key('blue','DSpark')+key('lavender',t('Full tree','完整树'))+key('purple',t('Budgeted','预算树'));
   function race(avg) {
@@ -32,7 +32,7 @@
     }
   };
   function details(){
-    const r=measured[temp][focus===n?n+1:focus];
+    const r=measured[temp][focus];
     const ratio=focus===n?measured[temp].slice(0,n).reduce((s,a)=>s+a[1][1]/a[3][1],0)/n:r[1][1]/r[3][1];
     const name=focus===n?t('Mean','平均'):tasks[focus];
     $('result-note').innerHTML='<b>'+name+' · '+names[metric]+'</b>　'+r.map((v,i)=>methods[i]+' '+format(v[metric])).join('　')+
@@ -40,7 +40,7 @@
     Array.from($('chart').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===focus)));
   }
   function render(){
-    const avg=measured[temp][n+1], data=measured[temp].slice(0,n).concat([avg]);
+    const data=measured[temp], avg=data[n];
     race(avg);
     const max=Math.max(...data.flatMap(r=>r.slice(1).map(a=>a[metric])));
     $('stats').innerHTML=avg.slice(1).map((v,i)=>'<div><span>'+methods[i+1]+'</span><b style="color:var(--'+colors[i+1]+')">'+format(v[metric])+'</b></div>').join('');

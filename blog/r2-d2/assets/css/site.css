@@ -264,8 +264,6 @@ output{font:600 15px var(--mono);color:var(--blue)}
 #race strong{color:var(--ink)}
 .track{height:26px;background:var(--rule);margin-top:8px;border-radius:7px;overflow:hidden}
 .track div{height:100%;border-radius:7px;transition:width .4s;background:repeating-linear-gradient(to right,var(--ink) 0 calc(var(--step) - 3px), var(--panel) calc(var(--step) - 3px) var(--step))}
-.check{font-size:13px;color:var(--muted);cursor:pointer;display:flex;align-items:center;gap:4px}
-.check input{accent-color:var(--purple)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:20px 0}
 .stats>div{padding:16px 10px;border-radius:15px;text-align:center;display:grid;align-items:end;gap:4px;background:var(--tile)}
 .stats b{font-size:clamp(19px,3vw,34px);letter-spacing:-.035em}

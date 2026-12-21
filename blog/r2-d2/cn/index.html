@@ -17,15 +17,15 @@
   <meta name="twitter:card" content="summary_large_image">
   <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
   <link rel="icon" href="../assets/figures/logo.svg">
-  <link rel="stylesheet" href="../assets/css/site.css?v=charts">
+  <link rel="stylesheet" href="../assets/css/site.css?v=nine">
   <link rel="stylesheet" href="../assets/css/pipeline.css?v=story1">
-  <script defer src="../assets/data/results.js?v=charts"></script>
+  <script defer src="../assets/data/results.js?v=nine"></script>
   <script defer src="../assets/js/page.js?v=sentence2"></script>
   <script defer src="../assets/js/round.js?v=training2"></script>
   <script defer src="../assets/js/cuts.js?v=four8"></script>
   <script defer src="../assets/js/pipeline.js?v=four8mix"></script>
   <script defer src="../assets/js/tree.js?v=sentence1"></script>
-  <script defer src="../assets/js/results.js?v=charts"></script>
+  <script defer src="../assets/js/results.js?v=nine"></script>
 </head>
 <body id="top">
 <nav aria-label="文章导航">
@@ -222,8 +222,7 @@
   </figure>
   <figure class="panel" id="result-panel">
     <div class="toolbar"><h3>分数据集结果</h3><div class="segments temps"><button>贪心</button><button>T = 1</button></div></div>
-    <div class="toolbar subbar"><div class="segments" id="metric"><button>加速比</button><button>TPF</button><button>TPOT</button><button>轮耗时</button></div>
-      <label class="check"><input type="checkbox" id="alpaca" checked>含 Alpaca</label></div>
+    <div class="toolbar subbar"><div class="segments" id="metric"><button>加速比</button><button>TPF</button><button>TPOT</button><button>轮耗时</button></div></div>
     <div class="stats" id="stats"></div>
     <div class="key" id="chart-key"></div>
     <div id="chart"></div>
@@ -232,7 +231,7 @@
   </figure>
   <div class="copy">
     <h3>测评口径</h3>
-    <p>每次评测在单张 NVIDIA A100 80 GB 上运行，目标模型为 Qwen3-4B，采用 BF16、FlashInfer，并发为 1。第一次起草使用训练 5 轮的权重，第二次使用第 18,380 步的权重。默认展示原八库和后续补测的 52,002 条 Alpaca 指令。</p>
+    <p>每次评测在单张 NVIDIA A100 80 GB 上运行，目标模型为 Qwen3-4B，采用 BF16、FlashInfer，并发为 1。第一次起草使用训练 5 轮的权重，第二次使用第 18,380 步的权重。评测覆盖九个数据集，其中 Alpaca 包含全部 52,002 条指令。</p>
     <p>TPF 表示每次验证前向推进的输出 token 数。TPOT 用客户端收到首个 token 至流结束的耗时除以后续 token 数。两项都在库内按请求等权。服务端轮耗时则用完整解码区间总时长除以有效解码批次数，三者的分母不同。</p>
     <p>加速比等于同库、同温度下自回归解码的 TPOT 除以相应方案的 TPOT，再对各库比值等权平均。此处仅衡量解码效率。</p>
   </div>
