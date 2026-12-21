@@ -22,8 +22,8 @@
   <script defer src="assets/data/results.js"></script>
   <script defer src="assets/js/page.js?v=sentence2"></script>
   <script defer src="assets/js/round.js?v=fusion1"></script>
-  <script defer src="assets/js/cuts.js?v=story1"></script>
-  <script defer src="assets/js/pipeline.js?v=demo8"></script>
+  <script defer src="assets/js/cuts.js?v=four8"></script>
+  <script defer src="assets/js/pipeline.js?v=four8"></script>
   <script defer src="assets/js/tree.js?v=sentence1"></script>
   <script defer src="assets/js/results.js"></script>
 </head>
@@ -116,7 +116,7 @@
   <div class="copy">
     <p class="kicker">02 · Inference pipeline</p>
     <h2>Five layers to draft, three to refine</h2>
-    <p>In each round, the five-layer <a href="#ref-dspark">DSpark</a> drafter runs once. We save its final normalized states <i>H₁</i> before the shared LM head. The LM head and Markov decoder produce the first draft <i>D₁</i> and its token probabilities <i>p</i>. Let’s follow the same eight tokens as in the opening demo, with a single cut at <i>b = 3</i>, just before “are”.</p>
+    <p>In each round, the five-layer <a href="#ref-dspark">DSpark</a> drafter runs once. We save its final normalized states <i>H₁</i> before the shared LM head. Markov decoding gives us the first draft <i>D₁</i> and its token probabilities <i>p</i>. We use the same eight tokens as in the opening demo. This time we keep <i>D₁</i> intact and try four cuts in parallel.</p>
   </div>
   <figure class="panel" id="flow">
     <div class="toolbar">
@@ -127,14 +127,14 @@
         <button class="icon" type="button" id="flow-next" aria-label="Next stage">›</button>
       </div>
     </div>
-    <div id="flow-art" role="img" aria-label="The first drafter proposes eight tokens. The second keeps R2 - D2 and regenerates five tokens starting at are. The target verifies both drafts together, accepts R2 - D2 is good for speculative decoding and adds a period."></div>
+    <div id="flow-art" role="img" aria-label="A five-layer drafter proposes eight tokens. Four cuts produce four inputs for the three-layer second drafter. We merge all five paths, prune repair nodes and verify the tree in one target pass."></div>
     <div class="steps" id="flow-steps" role="group" aria-label="Inference stages"></div>
     <figcaption id="flow-note" aria-live="polite"></figcaption>
   </figure>
   <div class="copy">
-    <p><strong>What can each position see?</strong> Within a repair branch, every position can read the target context cached from earlier rounds and the entire fixed prefix. Suffix positions can also attend to one another. The fixed prefix cannot read them. With the cut just before “are”, the masked position for “are” can use clues from “good” to its right, while the fixed “D2” cannot read either of them.</p>
-    <p><strong>Which computations run in parallel?</strong> The second drafter runs three layers in sequence. Each layer processes all eight positions in parallel. Its final RMSNorm output goes straight to the shared LM head. Markov decoding starts with the last retained token (“D2” here), or the anchor if the cut is zero. Each proposed token conditions the next one without another pass through the three layers.</p>
-    <p>We attach the new suffix to “R2 - D2” to form <i>D₂</i>. The target verifies <i>D₁</i> and <i>D₂</i> together. It accepts all eight tokens from <i>D₂</i> and adds a period. To get there, the second drafter has to learn both to change “are” and to reproduce “good”.</p>
+    <p><strong>What can each position see?</strong> Within a repair branch, every position can read the target context cached from earlier rounds and the entire fixed prefix. Suffix positions can also attend to one another. The fixed prefix cannot read them. With the cut just before “are”, the masked position for “are” can use clues from “good” to its right, while the fixed “D2” cannot read either of them. The four branches never attend to one another.</p>
+    <p><strong>Which computations run in parallel?</strong> The second drafter runs three layers in sequence. Each layer processes all positions in all four branches together. Its final RMSNorm output goes straight to the shared LM head. Markov decoding starts with the last retained token (“D2” here), or the anchor if the cut is zero. Each proposed token conditions the next one without another pass through the three layers.</p>
+    <p>We attach each new suffix to its fixed prefix to form a repaired block <i>D₂</i>. The target verifies the full first draft and selected repair prefixes in one pass. To recover the full sentence in the opening example, the second drafter has to learn both to change “are” and to reproduce “good”.</p>
   </div>
 </section>
 <section class="wrap" id="training">

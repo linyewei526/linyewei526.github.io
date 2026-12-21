@@ -2,18 +2,20 @@
 (() => {
   const {$,t,buttons,reduce,example}=R2;
   const box=$('flow'), art=$('flow-art'), play=$('flow-play'), note=$('flow-note');
-  // Use exactly the same illustrated block and cut as the opening walkthrough.
-  const {first:D1,repaired:D2,probability:prob,cut}=example;
-  const labels=t(['Draft','Fuse','Repair','Verify'],['起草','融合','修复','送验']);
+  // Reuse the opening eight tokens, but batch all four cuts for the pipeline.
+  const block=example.first;
+  const {locked,added}=selectMasks(example.probability.map(p=>p/100));
+  const cuts=locked.concat(added);
+  const labels=t(['Draft','Remask','Repair','Verify'],['起草','遮蔽','修复','送验']);
   const notes=[
-    t('The five layers produce <b>H₁</b>. The shared LM head and Markov decoder give us eight tokens and their probabilities. The first drafter assigns <b>are</b> just 0.27.',
-      '五层主干产生 <b>H₁</b>。共享 LM head 和 Markov 解码器给出八个 token 和各自的概率。第一轮对 <b>are</b> 的置信度只有 0.27。'),
-    t('At <b>b = 3</b>, keep the embeddings of <b>R2 - D2</b>. Remask the last five tokens. At <b>are</b>, mix 27% of the first state with 73% of the projected mask.',
-      '在 <b>b = 3</b> 处切开，保留 <b>R2 - D2</b> 的词嵌入，遮蔽后五个 token。<b>are</b> 这一列混合 27% 的首轮隐藏状态和 73% 的投影后 MASK。'),
-    t('Three layers process all eight positions. Starting from <b>D2</b>, Markov decoding generates <b>is good for speculative decoding</b> and leaves the prefix intact.',
-      '第二轮的三层依次处理全部八个位置。Markov 解码以 <b>D2</b> 为前一个 token，生成 <b>is good for speculative decoding</b>，保留原前缀。'),
-    t('The target checks both drafts in <b>one pass</b>. They share the first three tokens and diverge at <b>are</b> and <b>is</b>. The target accepts all eight tokens on the repaired path and adds a period.',
-      '目标模型<b>一次验证</b>两份草稿。它们共享前三个 token，在 <b>are</b> 和 <b>is</b> 处分叉。修复路径的八个 token 全部通过，目标模型再补一个英文句点。')
+    t('The five layers produce <b>H₁</b>. The shared LM head and Markov decoder give us the same eight tokens <b>D₁</b> as in the demo and their probabilities <b>p</b>.',
+      '五层主干产生 <b>H₁</b>。共享 LM head 和 Markov 解码器给出与开场演示相同的八个 token <b>D₁</b> 及各自的概率 <b>p</b>。'),
+    t('One draft, <b>four cuts</b>. Each row keeps the tokens before its cut and masks the rest. The first row starts at <b>are</b>, just as in the opening demo.',
+      '同一份草稿选取<strong>四个切点</strong>。每行保留切点前的 token，遮蔽其余位置。第一行和开场演示一样，从 <b>are</b> 开始。'),
+    t('All four rows pass through the <b>same three layers</b> in one batch. Each branch keeps its own prefix and decodes a new suffix from its cut.',
+      '四行输入合批通过<strong>同一个三层起草器</strong>。每条分支保留各自的前缀，从对应切点开始解码新后缀。'),
+    t('These <b>five paths</b> share a tree with 30 nodes including the anchor. Here we keep the full first draft, prune six repair nodes and verify the remaining <b>24 nodes in one pass</b>.',
+      '示例中，<strong>五条路径</strong>合树后连同锚点共有 30 个节点。保留完整首轮草稿，剪去虚线标出的 6 个修复节点，余下 <strong>24 个节点一次送验</strong>。')
   ];
   const durations=[3600,3500,3600,3800];
   let index=3, playing=false, touched=false, timer=0, deadline=0, remaining=0, effects=[];
@@ -40,11 +42,10 @@
     const layersW=narrow?right:headsX-gap;
     const headOffset=narrow?h+17:0;
     const top=32, firstEnd=top+headOffset+headH;
-    const mixY=firstEnd+(narrow?66:78), draftH=narrow?35:43, inputH=narrow?39:46;
-    const inputY=mixY+draftH+(narrow?6:9), mixEnd=inputY+inputH+5;
+    const mixY=firstEnd+(narrow?68:81), stride=narrow?24:29, mixEnd=mixY+stride*4;
     const secondTop=mixEnd+(narrow?57:62), secondEnd=secondTop+headOffset+headH;
-    const verifyY=secondEnd+(narrow?76:87), verifyH=narrow?70:84;
-    const H=verifyY+verifyH+(narrow?63:3);
+    const verifyY=secondEnd+(narrow?78:91), verifyH=narrow?62:75;
+    const H=verifyY+verifyH+2;
     let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" aria-hidden="true"><defs>';
     for(const color of ['blue','purple','green','muted']){
       svg+='<marker id="flow-'+color+'" markerWidth="5" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0L5 3L0 6Z" fill="var(--'+color+')"/></marker>';
@@ -53,19 +54,20 @@
     function stack(y,n) {
       const first=n===5, c=first?'blue':'purple', bg=first?'sky':'lilac';
       const title=first?t('First drafter','第一轮起草器'):t('Second drafter','第二轮起草器');
-      const sub=first?t('5 layers · 8 tokens','5 层 · 8 个 token'):t('3 layers · 1 repair','3 层 · 1 条修复分支');
+      const sub=first?t('5 layers · 8 tokens','5 层 · 8 个 token'):t('3 layers · 4 branches','3 层 · 4 条分支');
       const delta=first?t(113,120):t(136,120);
       let html=txt(0,y-21,title,narrow?15:17,c,650,'start')+
         txt(narrow?right:delta,y-21,sub,fs,'muted',450,narrow?'end':'start');
       const lw=(layersW-(n-1)*gap)/n;
       const tick=first?245:360;
       for(let i=0;i<n;i++){
-        const x=i*(lw+gap);
+        const x=i*(lw+gap), rows=first?1:4;
         let cell=rect(x,y,lw,h,9,bg,'stroke="var(--'+c+')" stroke-opacity=".26"')+
-          txt(x+lw/2,y+h*.39,'L'+(i+1),fs,c,650);
-        const dx=(lw-14)/D1.length;
-        for(let k=0;k<D1.length;k++){
-          cell+=rect(x+7+k*dx,y+h*.65,dx-1,narrow?6:8,1.1,c,'opacity="'+(first?.48+((i+k*3)%5)/10:k<cut?.33:.92)+'"');
+          txt(x+lw/2,y+h*(first?.39:.30),'L'+(i+1),fs,c,650);
+        // A single lane for First, four simultaneous repair lanes for Second.
+        const count=block.length, dx=(lw-16)/count;
+        for(let j=0;j<rows;j++)for(let k=0;k<count;k++){
+          cell+=rect(x+8+k*dx,y+h*(first?.65:.51)+j*(narrow?4.2:5.8),dx-1.25,first?(narrow?6:8):(narrow?2.8:4),1.1,c,'opacity="'+(.48+((i+j+k*3)%5)/10)+'"');
         }
         html+=wave(cell,i*tick);
         if(i<n-1||!narrow)html+=wire(line(x+lw+2,y+h/2,x+lw+gap-3,y+h/2),c,(i+.64)*tick,160);
@@ -83,89 +85,83 @@
       });
       return html;
     }
-    let first=stack(top,5);
+    svg+=stage(0,stack(top,5));
+    const start=narrow?37:53, pitch=(right-start)/block.length, bh=stride-7;
     const busY=firstEnd+(narrow?32:39);
     let fusion='';
     // Both taps precede any target verification. H1 leaves the network before the LM head.
     [norm,markov].forEach((x,i)=>{
-      first+=trace('M'+x+' '+(firstEnd+1)+'V'+(busY-1),'blue',i?2190:1630,400);
-      first+=txt(x+(i?-7:7),firstEnd+(narrow?16:19),i?'D₁, p':'H₁',fs,'blue',600,i?'end':'start');
+      fusion+=trace('M'+x+' '+(firstEnd+1)+'V'+(busY-1),'blue',0,440);
+      fusion+=txt(x+(i?-7:7),firstEnd+(narrow?16:19),i?'D₁, p':'H₁',fs,'blue',600,i?'end':'start');
     });
-    first+=rect(0,busY+2,right,narrow?25:28,7,'tile','stroke="var(--line)"');
-    first+=txt(8,busY+(narrow?14:16),t(narrow?'Fusion':'Confidence-weighted fusion',narrow?'加权融合':'置信度加权融合')+' · b = '+cut,fs,'ink',600,'start');
-    const legend=[[t('Fixed','固定'),'lavender'],['H₁','blue'],[t('Mask','遮蔽'),'purple']];
+    fusion+=rect(0,busY+2,right,narrow?25:28,7,'tile','stroke="var(--line)"');
+    fusion+=txt(9,busY+(narrow?14:16),t(narrow?'Four cuts':'Four cuts, one draft',narrow?'四个切点':'一份草稿，四个切点'),fs,'ink',600,'start');
+    const legend=[[t('Fixed','固定'),'blue'],[t('Remask','遮蔽'),'purple']];
     legend.forEach(([name,c],i)=>{
-      const x=right-(narrow?[166,100,55]:[225,138,74])[i];
-      first+=rect(x,busY+(narrow?10:11),10,10,2,c,c==='lavender'?'opacity=".34"':'')+txt(x+14,busY+(narrow?15:16),name,fs-1,'muted',500,'start');
+      const x=right-(narrow?[145,79]:[188,94])[i];
+      fusion+=rect(x,busY+(narrow?10:11),10,10,2,c)+txt(x+14,busY+(narrow?15:16),name,fs-1,'muted',500,'start');
     });
-    // Align the word, the remasked input and its state weight in each column.
-    const labelW=narrow?21:42, gutter=narrow?2.5:6;
-    const weights=narrow?[.76,.66,.76,.99,1.04,1,1.27,1.23]:D1.map(()=>1);
-    const unit=(right-labelW-(D1.length-1)*gutter-4)/weights.reduce((a,b)=>a+b);
-    let x=labelW;
-    first+=txt(0,mixY+draftH/2,'D₁',fs,'blue',650,'start');
-    fusion+=txt(0,inputY+inputH/2,'Z₀',fs,'purple',650,'start');
-    D1.forEach((word,i)=>{
-      if(i===cut){
-        x+=4;
-        const seam=x-(gutter+4)/2;
-        fusion+=wave(path(line(seam,mixY-1,seam,mixEnd-4),'muted','stroke-dasharray="3 4"'),0);
-      }
-      const w=weights[i]*unit, cx=x+w/2, tokenFS=narrow?Math.min(12.5,w/(word.length*.54+.33)):14.5;
-      const tile=rect(x,mixY,w,draftH,5,i===cut?'peach':'sky')+
-        txt(cx,mixY+draftH*.31,word,tokenFS,i===cut?'red':'ink',600)+
-        txt(cx,mixY+draftH*.74,'.'+prob[i],narrow?10.5:12.5,i===cut?'red':'blue',550);
-      first+=wave(tile,2400+i*94,260);
-      let cell=rect(x,inputY,w,inputH,5,i<cut?'lavender':'tile',i<cut?'opacity=".34"':'stroke="var(--line)"');
-      if(i<cut) {
-        cell+=txt(cx,inputY+inputH/2,narrow?word:'E('+word+')',narrow?11.5:13,'ink',600);
-      }else{
-        const bars=w-(narrow?3:12), left=cx-bars/2, a=bars*prob[i]/100;
-        const y=inputY+inputH-(narrow?8:10);
-        cell+=txt(cx,inputY+inputH*.25,'MASK',narrow?Math.min(10.5,w/3.1):12,'purple',600)+
-          txt(cx,inputY+inputH*.59,prob[i]+':'+(100-prob[i]),narrow?Math.min(11,w/2.95):13,'ink',600)+
-          rect(left,y,a,5,1,'blue')+rect(left+a,y,bars-a,5,1,'purple');
-      }
-      fusion+=wave(cell,170+i*100,400);
-      x+=w+gutter;
+    cuts.forEach((b,row)=>{
+      const y=mixY+row*stride;
+      fusion+=wave(txt(0,y+bh/2,'b='+b,fs,'purple',550,'start',true),420+row*45);
+      block.forEach((word,i)=>{
+        const x=start+i*pitch, w=pitch-(narrow?2.6:4.8), fixed=i<b;
+        const color=fixed?'blue':'purple';
+        const cell=rect(x,y,w,bh,4,fixed?'sky':'lilac','stroke="var(--'+color+')" stroke-opacity=".22"')+
+          txt(x+w/2,y+bh/2,fixed?word:'MASK',narrow?Math.min(12,w/3.25):fixed?13:11.5,color,600);
+        fusion+=wave(cell,460+row*65+i*82,340);
+      });
+      const notch=start+b*pitch-(narrow?1.3:2.4);
+      fusion+=wave(path('M'+notch+' '+(y-2)+'v'+(bh+4),'ink'),570+b*82);
     });
     const mid=right/2;
-    fusion+=trace('M'+mid+' '+(mixEnd-3)+'v'+(narrow?21:26),'purple',1300,370);
-    svg+=stage(0,first)+stage(1,fusion);
-    const trackY=secondEnd+(narrow?27:31), baseY=secondEnd+(narrow?56:65);
-    const prefixW=narrow?W*.22:W*.16, fork=narrow?16:30, branchX=prefixW+fork;
-    const pathEnd=narrow?W:W*.72, targetX=pathEnd+fork;
-    const x1=prefixW*.28, x2=prefixW*.72, cy=verifyY+verifyH/2, rowH=(verifyH-10)/2;
-    const joinY=cy-rowH/2;
-    const repaired=trace('M'+markov+' '+secondEnd+'V'+trackY+'H'+x1+'V'+(joinY-3),'purple',2110,800)+
-      wave(txt((markov+x1)/2,trackY-11,t('Repaired draft · D₂','修复草稿 · D₂'),fs,'purple',600),2060);
-    svg+=stage(2,stack(secondTop,3)+repaired);
-    // D1 stays intact. The two paths share only the three tokens before the cut.
-    const bypass=trace('M'+right+' '+(firstEnd-headH/2)+'H'+edge+'V'+baseY+'H'+x2+'V'+(joinY-3),'blue',0,890)+
-      txt((edge+x2)/2,baseY-11,t('First draft · D₁','首轮草稿 · D₁'),fs,'blue',600);
-    let verify=wave(rect(0,joinY,prefixW,rowH,7,'tile','stroke="var(--line)"')+
-      txt(prefixW/2,cy,D1.slice(0,cut).join(' '),fs,'ink',650),650);
-    const widths=[.81,.99,.81,1.71,1.45], space=narrow?2:5;
-    const col=(pathEnd-branchX-(widths.length-1)*space)/widths.reduce((a,b)=>a+b);
-    [D1,D2].forEach((tokens,j)=>{
-      const y=verifyY+j*(rowH+10), yc=y+rowH/2, c=j?'purple':'blue';
-      verify+=wave(path('M'+prefixW+' '+cy+'H'+(prefixW+fork/2)+'V'+yc+'H'+branchX,c),890);
-      let left=branchX;
-      tokens.slice(cut).forEach((word,i)=>{
-        const w=col*widths[i], size=narrow?Math.min(12,w/(word.length*.53+.5)):fs;
-        verify+=wave(rect(left,y,w,rowH,narrow?4:7,j?'lilac':'sky')+
-          txt(left+w/2,yc,word,size,c,600),1050+i*140);
-        left+=w+space;
-      });
-    });
-    const tx=narrow?0:targetX, ty=narrow?verifyY+verifyH+20:verifyY, tw=W-tx, th=narrow?42:verifyH;
-    const stem=narrow?'M'+mid+' '+(ty-19)+'V'+(ty-3):line(pathEnd+2,cy,targetX-3,cy);
-    verify+=trace(stem,'green',1880,320);
-    const target=t('Target · Qwen3-4B','目标模型 · Qwen3-4B');
-    const accepted=t('8 + 1 = 9 tokens','8 + 1 = 9 个 token');
-    verify+=wave(rect(tx,ty,tw,th,10,'mint','stroke="var(--green)" stroke-opacity=".44"')+
-      txt(tx+tw*(narrow?.26:.5),ty+th*(narrow?.5:.33),target,narrow?12.5:16,'green',650)+
-      txt(tx+tw*(narrow?.75:.5),ty+th*(narrow?.5:.7),accepted,narrow?12.5:fs,'green',600),2200,500);
+    fusion+=trace('M'+mid+' '+(mixEnd-3)+'v'+(narrow?21:26),'purple',1440,370)+
+      wave(txt(mid+10,mixEnd+8,'4 × Z₀',fs,'purple',600,'start'),1450);
+    svg+=stage(1,fusion)+stage(2,stack(secondTop,3));
+
+    const pathsW=right*(narrow?.16:.17), forkX=pathsW+gap, forkW=right*(narrow?.19:.25);
+    const budgetX=forkX+forkW+gap, budgetW=right*(narrow?.21:.19), targetX=budgetX+budgetW+gap;
+    const cy=verifyY+verifyH/2;
+    const trackY=secondEnd+(narrow?29:32), baseY=secondEnd+(narrow?59:67);
+    // The unmodified first path bypasses all repairs. Both sets meet at the tree.
+    const x1=pathsW*.27, x2=pathsW*.73;
+    let bypass=trace('M'+right+' '+(firstEnd-headH/2)+'H'+edge+'V'+baseY+'H'+x2+'V'+(verifyY-3),'blue',0,1100);
+    bypass+=txt((edge+x2)/2,baseY-11,t('Full first draft · D₁','完整首轮草稿 · D₁'),fs,'blue',600);
+    let verify=trace('M'+markov+' '+secondEnd+'V'+trackY+'H'+x1+'V'+(verifyY-3),'purple',0,740);
+    verify+=txt((markov+x1)/2,trackY-11,t('Four repairs · 4 × D₂','四条修复分支 · 4 × D₂'),fs,'purple',600);
+    verify+=wave(rect(0,verifyY,pathsW,verifyH,10,'tile','stroke="var(--line)"')+
+      txt(pathsW/2,cy-9,'5',narrow?19:23,'ink',650)+txt(pathsW/2,cy+12,t('paths','条路径'),fs-1,'muted'),780);
+    verify+=wire(line(pathsW+2,cy,forkX-2,cy),'muted',1020,120);
+    // Eight token depths plus the common anchor. Illustrate four repairs that
+    // diverge immediately at their cut. The full tree has 30 unique nodes.
+    const dx=(forkW-8)/block.length, dy=(verifyH-10)/4, rootX=forkX+4;
+    const radius=narrow?Math.min(2.65,dx*.39):4;
+    const node=(x,y,c)=>'<circle cx="'+x+'" cy="'+y+'" r="'+radius+'" fill="var(--'+c+')"/>';
+    // Start on the centre line and spread the trunk as repairs branch off.
+    const trunk=depth=>cy-dy*cuts.filter(cut=>cut<depth).length/2;
+    verify+=wave(node(rootX,cy,'blue'),990);
+    function chain(b,level,keep,color){
+      const lane=cy+(level-2)*dy;
+      for(let i=b;i<block.length;i++){
+        const x=rootX+i*dx, tail=i>=keep;
+        const y=level?lane:trunk(i+1);
+        const edge=line(x,(!level||i===b)?trunk(i):lane,x+dx,y);
+        const solid=path(edge,color)+node(x+dx,y,color);
+        const removed=path(edge,'sub','stroke-dasharray="2 3"')+node(x+dx,y,'line');
+        verify+=wave(tail?removed+'<g data-run="prune" data-delay="1860" data-ms="360" opacity="0">'+solid+'</g>':solid,1030+i*78,190);
+      }
+    }
+    chain(0,0,block.length,'blue');
+    // Four non-crossing forks. Drop six unique leaves/tails for the 24-row pass.
+    cuts.slice().sort((a,b)=>b-a).forEach((b,i)=>chain(b,i+1,[7,8,6,5][i],'purple'));
+    verify+=wire(line(forkX+forkW+2,cy,budgetX-2,cy),'green',2130,150);
+    verify+=wave(rect(budgetX,verifyY,budgetW,verifyH,10,'tile','stroke="var(--line)"')+
+      txt(budgetX+budgetW/2,cy-9,narrow?'24/32':'24 / 32',narrow?15:20,'ink',650)+
+      txt(budgetX+budgetW/2,cy+12,t(narrow?'Prune':'Pruning budget','剪枝预算'),fs-1,'muted'),2160);
+    verify+=wire(line(budgetX+budgetW+2,cy,targetX-2,cy),'green',2420,150);
+    verify+=wave(rect(targetX,verifyY,W-targetX,verifyH,10,'mint','stroke="var(--green)" stroke-opacity=".44"')+
+      txt((targetX+W)/2,cy-9,narrow?'Qwen3-4B':t('Target · Qwen3-4B','目标模型 · Qwen3-4B'),narrow?13:16,'green',650)+
+      txt((targetX+W)/2,cy+12,t(narrow?'Verify once':'One verification pass','一次验证'),fs-1,'green'),2510,540);
     return svg+stage(3,bypass+verify)+'</svg>';
   }
   function display(animate) {
@@ -178,7 +174,9 @@
       g.style.opacity=n>index?'.32':'1';
       if(n!==index||!animate||reduce.matches)continue;
       for(const el of g.querySelectorAll('[data-run]')){
-        const frames=el.dataset.run==='travel'
+        const frames=el.dataset.run==='prune'
+          ? [{opacity:1},{opacity:0}]
+          : el.dataset.run==='travel'
           ? [{offsetDistance:'0%',opacity:1},{offsetDistance:'97%',opacity:1},{offsetDistance:'100%',opacity:0}]
           : el.dataset.run==='wire'
           ? [{strokeDasharray:'1 1',strokeDashoffset:1},{strokeDasharray:'1 1',strokeDashoffset:0}]

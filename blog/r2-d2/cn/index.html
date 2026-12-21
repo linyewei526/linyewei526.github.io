@@ -22,8 +22,8 @@
   <script defer src="../assets/data/results.js"></script>
   <script defer src="../assets/js/page.js?v=sentence2"></script>
   <script defer src="../assets/js/round.js?v=fusion1"></script>
-  <script defer src="../assets/js/cuts.js?v=story1"></script>
-  <script defer src="../assets/js/pipeline.js?v=demo8"></script>
+  <script defer src="../assets/js/cuts.js?v=four8"></script>
+  <script defer src="../assets/js/pipeline.js?v=four8"></script>
   <script defer src="../assets/js/tree.js?v=sentence1"></script>
   <script defer src="../assets/js/results.js"></script>
 </head>
@@ -116,7 +116,7 @@
   <div class="copy">
     <p class="kicker">02 · 推理流程</p>
     <h2>五层起草，三层细化，一次送验</h2>
-    <p>每一轮，五层 <a href="#ref-dspark">DSpark</a> 起草器只运行一次。我们在共享 LM head 之前取出最终归一化的隐藏状态 <i>H₁</i>，再通过 LM head 和 Markov 解码得到首轮草稿 <i>D₁</i> 及逐位置概率 <i>p</i>。沿用开场演示的八个 token，我们只在“are”之前切一次，即 <i>b = 3</i>。</p>
+    <p>每一轮，五层 <a href="#ref-dspark">DSpark</a> 起草器只运行一次。我们在共享 LM head 之前取出最终归一化的隐藏状态 <i>H₁</i>，再通过 LM head 和 Markov 解码得到首轮草稿 <i>D₁</i> 及逐位置概率 <i>p</i>。这里沿用开场演示的八个 token，保留完整的 <i>D₁</i>，同时从四个切点并行重起草。</p>
   </div>
   <figure class="panel" id="flow">
     <div class="toolbar">
@@ -127,14 +127,14 @@
         <button class="icon" type="button" id="flow-next" aria-label="下一步">›</button>
       </div>
     </div>
-    <div id="flow-art" role="img" aria-label="第一轮起草八个 token，第二轮保留 R2 - D2，从 are 开始重新生成后五个 token。目标模型一次验证两份草稿，接收 R2 - D2 is good for speculative decoding，再补一个英文句点。"></div>
+    <div id="flow-art" role="img" aria-label="五层起草器提出八个 token。三层第二轮起草器合批处理四个切点。四条修复分支与首轮草稿共五条路径，合树剪枝后一次送验。"></div>
     <div class="steps" id="flow-steps" role="group" aria-label="推理步骤"></div>
     <figcaption id="flow-note" aria-live="polite"></figcaption>
   </figure>
   <div class="copy">
-    <p><strong>每个位置能看到什么？</strong> 在同一条分支内，所有位置都能读取此前缓存的目标模型上下文和完整的固定前缀。后缀各位置还能双向交换信息，固定前缀则不受后缀影响。以从“are”开始重起草为例，“are”所在的位置可以利用右侧“good”保留下来的线索，前缀里的“D2”则看不到它们。</p>
-    <p><strong>哪些计算可以并行？</strong> 第二轮起草器依次执行三层，每层并行处理这八个位置。最后一层经过 RMSNorm 后直接接入共享 LM head。Markov 解码从最后一个保留的 token（这里是“D2”）开始，切点为 0 时从锚点开始。每个新 token 都为下一个 token 提供条件，三层主干只需计算一次。</p>
-    <p>把新后缀接回“R2 - D2”，就得到修复草稿 <i>D₂</i>。目标模型一次验证 <i>D₁</i> 和 <i>D₂</i>，接收 <i>D₂</i> 的全部八个 token，再补一个英文句点。这要求第二轮起草器既能把“are”改为“is”，也能把同样被遮住的“good”写回来。</p>
+    <p><strong>每个位置能看到什么？</strong> 在同一条分支内，所有位置都能读取此前缓存的目标模型上下文和完整的固定前缀。后缀各位置还能双向交换信息，固定前缀则不受后缀影响。以从“are”开始重起草为例，“are”所在的位置可以利用右侧“good”保留下来的线索，前缀里的“D2”则看不到它们。四条分支之间也互不可见。</p>
+    <p><strong>哪些计算可以并行？</strong> 第二轮起草器依次执行三层，每层同时处理四条分支的所有位置。最后一层经过 RMSNorm 后直接接入共享 LM head。Markov 解码从最后一个保留的 token（这里是“D2”）开始，切点为 0 时从锚点开始。每个新 token 都为下一个 token 提供条件，三层主干只需计算一次。</p>
+    <p>每条新后缀接回各自的固定前缀，就得到一份修复草稿 <i>D₂</i>。目标模型一次验证完整首轮草稿和选中的修复前缀。要还原开头例子中的整句话，第二轮起草器既能把“are”改为“is”，也能把同样被遮住的“good”写回来。</p>
   </div>
 </section>
 <section class="wrap" id="training">

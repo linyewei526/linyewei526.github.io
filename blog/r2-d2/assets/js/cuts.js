@@ -6,9 +6,9 @@ function selectMasks(p) {
   const s=p.map(x=>{const error=survive*(1-x);survive*=x;return error;});
   const w=s.slice();
   let sum=0;
-  for(let i=15;i>0;i--){sum+=s[i]/i;w[i]=sum;}
+  for(let i=p.length-1;i>0;i--){sum+=s[i]/i;w[i]=sum;}
   const norm=w.reduce((a,b)=>a+b,0);
-  ix.forEach(i=>w[i]=norm?w[i]/norm:1/16);
+  ix.forEach(i=>w[i]=norm?w[i]/norm:1/p.length);
   const order=ix.slice().sort(rank);
   const locked=order.filter(i=>i<8).slice(0,2);
   const free=order.filter(i=>!locked.includes(i));
@@ -25,7 +25,7 @@ function selectMasks(p) {
     },0);
   }
   const choices=[];
-  for(let a=0;a<13;a++)for(let b=a+1;b<14;b++){
+  for(let a=0;a<free.length-1;a++)for(let b=a+1;b<free.length;b++){
     const added=[free[a],free[b]],set=locked.concat(added).sort((a,b)=>a-b);
     choices.push({added,utility:utility(set),score:set.reduce((v,i)=>v+s[i],0)});
   }
@@ -33,10 +33,9 @@ function selectMasks(p) {
   const pair=choices.filter(c=>c.utility>=max-1e-12).sort((a,b)=>b.score-a.score)[0];
   return {s,w,locked,added:pair.added,standard:order.slice(0,4)};
 }
-R2.example.blockProbabilities=R2.example.probability.map(p=>p/100).concat([.96,.87,.62,.95,.79,.90,.85,.65]);
 (() => {
   const {$,t,buttons,key}=R2;
-  const initial=R2.example.blockProbabilities;
+  const initial=R2.example.probability.map(p=>p/100).concat([.96,.87,.62,.95,.79,.90,.85,.65]);
   const p=initial.slice(),slider=$('cut-p');
   let current=3,ours=true;
   $('cut-key').innerHTML=key('blue',t('First-error score','首错分数'))+key('purple',t('Cut weight','切点权重'));
