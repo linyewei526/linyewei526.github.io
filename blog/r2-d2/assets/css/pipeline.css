@@ -1,0 +1,35 @@
+/* Section 02. Wide and compact layouts share a drawing and a playback timeline. */
+#flow {box-shadow:var(--shadow)}
+#flow-play {min-width:94px}
+#flow-art {margin:22px auto 18px}
+#flow-art svg {display:block;width:100%;overflow:visible}
+#flow-art text {font-family:inherit;letter-spacing:-.01em}
+#flow-art .flow-symbol {font-family:var(--mono);letter-spacing:0}
+#flow-art .flow-wave {transform-box:fill-box;transform-origin:center}
+#flow-note {border:0;padding:0;text-align:center;min-height:3.1em;margin:14px auto 0;text-wrap:balance;font-size:15px}
+#flow-note b {color:var(--ink)}
+#flow-steps button:nth-child(2) i,#flow-steps button:nth-child(3) i {--accent:var(--purple)}
+#flow-steps button:nth-child(4) i {--accent:var(--green)}
+#flow-steps [aria-pressed=true] i {background:var(--accent,#3679ef)}
+@media (min-width:921px) and (max-width:975px) {
+  .sections a {padding-inline:8px}
+}
+@media (max-width:720px) {
+  #flow-note {font-size:13px;min-height:4.6em;margin-top:10px}
+  #flow-art {margin:17px 0}
+  #flow-steps button:nth-child(n) {flex:1}
+  #flow-play {min-width:70px}
+  #flow .toolbar {gap:6px}
+  #flow .toolbar h3 {font-size:16px}
+}
+@media (max-width:460px) {
+  .sections a {padding-inline:3px;font-size:clamp(10px,2.9vw,12.5px)}
+  #flow .toolbar h3 {font-size:15px;max-width:46%;line-height:1.28}
+  #flow .transport .icon {width:29px;height:29px}
+  #flow .transport .play {min-width:62px;font-size:11.5px;height:29px;padding-inline:8px}
+}
+@media (max-width:370px) {
+  .sections a {padding-inline:1px}
+  #flow .toolbar h3 {font-size:14px;max-width:41%}
+  #flow-note {min-height:6.1em}
+}

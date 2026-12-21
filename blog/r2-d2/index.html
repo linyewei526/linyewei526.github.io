@@ -17,11 +17,13 @@
   <meta name="twitter:card" content="summary_large_image">
   <script>try { const t = localStorage.getItem('theme'); if (['dark','light'].includes(t)) document.documentElement.dataset.theme = t; } catch (_) {}</script>
   <link rel="icon" href="assets/figures/logo.svg">
-  <link rel="stylesheet" href="assets/css/site.css?v=fusion1">
+  <link rel="stylesheet" href="assets/css/site.css?v=story1">
+  <link rel="stylesheet" href="assets/css/pipeline.css?v=story1">
   <script defer src="assets/data/results.js"></script>
   <script defer src="assets/js/page.js?v=sentence2"></script>
   <script defer src="assets/js/round.js?v=fusion1"></script>
-  <script defer src="assets/js/cuts.js?v=sentence1"></script>
+  <script defer src="assets/js/cuts.js?v=story1"></script>
+  <script defer src="assets/js/pipeline.js?v=story1"></script>
   <script defer src="assets/js/tree.js?v=sentence1"></script>
   <script defer src="assets/js/results.js"></script>
 </head>
@@ -30,7 +32,7 @@
   <a class="back" href="../" lang="en"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Return to blog list</a>
   <a href="#top" class="brand" aria-label="R2-D2"><img src="assets/figures/logo.svg" alt="" width="29" height="26"><span>R2-D2</span></a>
   <div class="sections">
-    <a href="#demo">Demo</a><a href="#fusion">Fusion</a><a href="#cuts">Cuts</a><a href="#tree">Tree</a><a href="#training">Training</a><a href="#results">Results</a>
+    <a href="#demo">Demo</a><a href="#fusion">Fusion</a><a href="#pipeline">Pipeline</a><a href="#training">Training</a><a href="#cuts">Cuts</a><a href="#tree">Tree</a><a href="#results">Results</a>
   </div>
   <a class="cite" href="#citation">BibTeX</a>
   <a class="lang" href="cn/" hreflang="zh-CN" aria-label="中文版">CN</a>
@@ -58,24 +60,12 @@
   </figure>
   <p class="legend wide">For illustration, each space-separated item counts as one token. This greedy example shows eight tokens and one repair. The evaluated model drafts 16 tokens and runs four repairs in parallel.</p>
 </div>
-<section class="wrap" id="overview">
-  <div class="copy">
-    <h2>One mistake can waste a whole suffix</h2>
-    <p>The first drafter proposes “R2 - D2 <strong>are</strong> good with hidden states”. The target would accept “R2 - D2” and supply <strong>is</strong> at the fourth position. Even though the next word, <strong>good</strong>, is right, it follows the wrong prefix. This round would stop after four output tokens.</p>
-    <p>Before verification, the second drafter keeps the first three tokens and rewrites the suffix. It proposes “R2 - D2 <strong>is</strong> good <strong>for speculative decoding</strong>”. The target can now accept all eight tokens and add a period. A single verification pass advances <strong>nine tokens</strong>.</p>
-    <p>The catch is that the true error is still unknown. We start with a five-layer <a href="#ref-dspark">DSpark</a> drafter, estimate several places to restart, and run a separate three-layer drafter on those alternatives as a batch. We keep the original draft as a fallback.</p>
-  </div>
-  <div class="pipeline">
-    <div class="pipe first"><b>First draft</b><span>16 tokens + states</span></div>
-    <div class="pipe second"><b>4 repair masks</b><span>One batched pass</span></div>
-    <div class="pipe"><b>Prefix tree</b><span>First + four repairs</span></div>
-    <div class="pipe last"><b>Target</b><span>One verification pass</span></div>
-  </div>
-</section>
 <section class="wrap" id="fusion">
   <div class="copy">
-    <p class="kicker">Confidence-weighted fusion</p>
+    <p class="kicker">01 · Confidence-weighted fusion</p>
     <h2>What survives the mask?</h2>
+    <p id="overview">In the example above, the first drafter gets <strong>are</strong> wrong and <strong>good</strong> right. Verification stops at the first mismatch. The target accepts “R2 - D2” and supplies “is”, so the round advances just four tokens. How can we change the verb without losing what the drafter already knows about the rest of the sentence?</p>
+    <p>We took inspiration from <a href="https://arxiv.org/abs/2510.11052">Latent Refinement Decoding</a> for diffusion language models. It lets a masked position carry information into the next step by mixing a mask embedding with a probability-weighted average of token embeddings. R2-D2 carries forward the first drafter’s <strong>hidden state</strong>. Remasking frees the second drafter to choose another word. Reusing the state makes the computation deeper at that position, with three more layers refining what the first five computed.</p>
     <p>At position <i>i</i>, the first drafter proposes a token <i>d<sub>1,i</sub></i>. We keep its hidden state <i>H<sub>1,i</sub></i> and the probability <i>p<sub>i</sub></i> of the proposed token after the Markov head adjusts the scores using the preceding token.</p>
     <p><strong>What is <i>C</i>?</strong> It is the sequence of token embeddings after remasking. We keep the tokens before the cut <i>b</i> and replace every token from <i>b</i> onward with MASK. We then look up each token in <i>E</i>, the frozen embedding table shared with the first drafter.</p>
     <div class="equations" lang="en">
@@ -105,15 +95,56 @@
   </figure>
   <div class="copy">
     <p>Try <strong>are</strong> and <strong>good</strong> above. At <strong>are</strong>, the weights on the first state and the projected mask are 27% and 73%. At <strong>good</strong>, they are 88% and 12%. The second drafter can change <strong>are</strong> to <strong>is</strong> and still recover <strong>good</strong>. The learned projection <i>P</i> sets the direction and scale of the mask vector, so the weights alone do not determine the magnitude of each contribution.</p>
-    <details><summary>Inside the three-layer second drafter</summary>
-    <p>Both regions attend to previously available target context and to the entire fixed prefix. Only suffix queries can read the repair region. This asymmetric attention keeps the fixed side independent of the masked side while allowing repair positions to exchange information.</p>
-    <p>The three layers process the block in parallel. Their final RMSNorm output feeds the shared LM head directly. Markov decoding starts from the last retained token, or the anchor at cut zero. Each newly proposed token conditions the next step without rerunning the transformer.</p>
-    </details>
+    <p>We now have one input block <i>Z₀</i> for a given cut. We can reuse the same first pass to build several such blocks. How do they fit into one decoding round?</p>
+  </div>
+</section>
+<section class="wrap" id="pipeline">
+  <div class="copy">
+    <p class="kicker">02 · Inference pipeline</p>
+    <h2>Five layers to draft, three to refine</h2>
+    <p>In each round, the five-layer <a href="#ref-dspark">DSpark</a> drafter runs once. We save its final normalized states <i>H₁</i> before the shared LM head. Markov decoding gives us the 16 proposed tokens <i>D₁</i> and their probabilities <i>p</i>. We keep <i>D₁</i> intact for verification and use four cuts to construct four inputs for the second drafter.</p>
+  </div>
+  <figure class="panel" id="flow">
+    <div class="toolbar">
+      <h3>Two drafts, one target pass</h3>
+      <div class="transport">
+        <button class="icon" type="button" id="flow-prev" aria-label="Previous stage">‹</button>
+        <button class="play" type="button" id="flow-play">▶ Play</button>
+        <button class="icon" type="button" id="flow-next" aria-label="Next stage">›</button>
+      </div>
+    </div>
+    <div id="flow-art" role="img" aria-label="The five-layer first drafter supplies states, tokens and probabilities for four cuts. The three-layer second drafter processes all four together. The target verifies a tree containing the original and selected repair prefixes."></div>
+    <div class="steps" id="flow-steps" role="group" aria-label="Inference stages"></div>
+    <figcaption id="flow-note" aria-live="polite"></figcaption>
+  </figure>
+  <div class="copy">
+    <p><strong>What can each position see?</strong> Within a repair branch, every position can read the target context cached from earlier rounds and the entire fixed prefix. Suffix positions can also attend to one another. The fixed prefix cannot read them. With the cut just before “are”, the masked position for “are” can use clues from “good” to its right, while the fixed “D2” cannot read either of them. The four branches never attend to one another.</p>
+    <p><strong>Which computations run in parallel?</strong> The second drafter runs three layers in sequence. Each layer processes all positions in all four branches together. Its final RMSNorm output goes straight to the shared LM head. Markov decoding starts with the last retained token (“D2” here), or the anchor if the cut is zero. Each proposed token conditions the next one without another pass through the three layers.</p>
+    <p>We attach each new suffix to its fixed prefix to form a repaired block <i>D₂</i>. The target verifies the full first draft and selected repair prefixes in one pass. In the opening example, the repaired path lets it accept all eight tokens and add a period, advancing <strong>nine tokens</strong>. To make that possible, the second drafter must learn both to change “are” and to reproduce “good”.</p>
+  </div>
+</section>
+<section class="wrap" id="training">
+  <div class="copy">
+    <p class="kicker">03 · Training</p>
+    <h2>Learning to restart a little early</h2>
+    <p>We count positions from zero. If we start at position 2 in the example, the second drafter has to reproduce “D2” before it can fix “are” at position 3. Starting at position 4 would lock the mistake into the fixed prefix.</p>
+    <p>During training, we can locate the first disagreement <i>k</i> between the frozen first drafter and the reference. When <i>k = 0</i>, the only cut is zero. Otherwise we draw <i>b</i> uniformly from 1 through <i>k</i>. This gives the model practice reproducing correct tokens between the cut and the error before repairing what follows.</p>
+  </div>
+  <figure class="panel">
+    <div class="toolbar"><h3>Where the loss starts</h3><button class="text-button" id="draw-cut">Draw another cut</button></div>
+    <div id="weights"></div>
+    <div class="slider-row"><label for="train-k">First error k</label><input id="train-k" type="range" min="0" max="15" value="3"><output id="train-k-value" for="train-k">3</output></div>
+    <figcaption id="train-note"></figcaption>
+  </figure>
+  <div class="copy">
+    <p>We initialize the second drafter from layers 1, 3 and 5 of the first drafter and copy its final normalization. The mask projection starts as the identity. The model learns on the repair suffix only, with the same mix of token cross-entropy and distribution L1 as DSpark. The exponential decay starts at the chosen cut.</p>
+    <div class="math">ℓ<sub>i</sub> = 0.1 CE<sub>i</sub> + 0.9 ‖q<sub>i</sub> − p<sub>target,i</sub>‖₁ <br>w<sub>i</sub> = exp(−(i − b) / 4), &nbsp; i ≥ b</div>
+    <p>We average the per-token losses using these weights. The true first error carries no additional multiplier. Training tells us which cuts can still repair the first error. At inference we must choose the cuts <strong>before</strong> the target reveals that error.</p>
   </div>
 </section>
 <section class="wrap" id="cuts">
   <div class="copy">
-    <p class="kicker">Choosing where to restart</p>
+    <p class="kicker">04 · Choosing where to restart</p>
     <h2>Four chances to cover an unknown error</h2>
     <p>If two tokens are equally uncertain, the earlier one deserves more attention. An error there would block both. Following <a href="#ref-loop">D-Loop</a>, we multiply the estimated chance of reaching a position by the uncertainty at it.</p>
     <p class="math">s<sub>i</sub> = (1 − p<sub>i</sub>) ∏<sub>j &lt; i</sub> p<sub>j</sub></p>
@@ -135,12 +166,14 @@
       <div class="math">K(a,b) = ∏<sub>min(a,b) ≤ j &lt; max(a,b)</sub> p<sub>j</sub></div>
       <p>Let <i>w</i> be the normalized training-derived weights and <i>m = K w</i>. Each pair of the remaining 14 positions completes a set <i>S</i> of four. We maximize <i>m<sub>S</sub>ᵀ K<sub>SS</sub>⁻¹ m<sub>S</sub></i>, the reduction in uncertainty about the weighted average under this covariance model. A redundant cut adds little. Ties favor a larger sum of first-error scores.</p>
     </details>
+    <p>Four cuts give us four chances to repair the draft, but each can add work for the target. If we verify every suffix in full, the extra time can cancel the gain from accepting more tokens.</p>
   </div>
 </section>
 <section class="wrap" id="tree">
   <div class="copy">
-    <p class="kicker">Budgeted verification</p>
+    <p class="kicker">05 · Budgeted verification</p>
     <h2>Which prefixes earn a place in the tree?</h2>
+    <p>Even with a shared anchor, five independent 16-token paths could take up to <strong>81 rows</strong> in a target pass. We first merge repeated prefixes, then decide how much of the remaining tree to send.</p>
     <p>The original draft and the four repairs often agree. When two paths spell exactly the same prefix, the target needs to process that prefix only once. Even after the first fork, a subset of the branches can still share nodes. Paths that diverged earlier cannot merge just because their last token matches.</p>
     <p>We reserve 17 rows for the anchor and all 16 original tokens. Each repair can contribute up to ten new positions from its cut. That leaves room for <b>7 or 15</b> distinct repair nodes, depending on whether we use a 24- or 32-row verification pass.</p>
   </div>
@@ -166,24 +199,7 @@
       <p>Greedy verification follows the target’s highest-scoring token at each prefix. At temperature 1, both drafters sample. Each repair uses the first draft’s actual sampled prefix. We assign one legal successor to each shared node so two branches cannot draw different outcomes for the same history.</p>
       <p>Along the original path we retain DSpark’s <a href="#ref-sampling">probability-ratio test</a> and its residual draw on rejection. At repair-only prefixes we sample from the target. Every submitted branch is compared with the same successor table. We take the longest continuous match and the target’s next token.</p>
     </details>
-  </div>
-</section>
-<section class="wrap" id="training">
-  <div class="copy">
-    <p class="kicker">Training</p>
-    <h2>Learning to restart a little early</h2>
-    <p>During training, we can locate the first disagreement <i>k</i> between the frozen first drafter and the reference. When <i>k = 0</i>, the only cut is zero. Otherwise we draw <i>b</i> uniformly from 1 through <i>k</i>. This gives the model practice reproducing correct tokens between the cut and the error before repairing what follows.</p>
-  </div>
-  <figure class="panel">
-    <div class="toolbar"><h3>Where the loss starts</h3><button class="text-button" id="draw-cut">Draw another cut</button></div>
-    <div id="weights"></div>
-    <div class="slider-row"><label for="train-k">First error k</label><input id="train-k" type="range" min="0" max="15" value="3"><output id="train-k-value" for="train-k">3</output></div>
-    <figcaption id="train-note"></figcaption>
-  </figure>
-  <div class="copy">
-    <p>We initialize the second drafter from layers 1, 3 and 5 of the first drafter and copy its final normalization. The mask projection starts as the identity. The model learns on the repair suffix only, with the same mix of token cross-entropy and distribution L1 as DSpark. The exponential decay starts at the chosen cut.</p>
-    <div class="math">ℓ<sub>i</sub> = 0.1 CE<sub>i</sub> + 0.9 ‖q<sub>i</sub> − p<sub>target,i</sub>‖₁ <br>w<sub>i</sub> = exp(−(i − b) / 4), &nbsp; i ≥ b</div>
-    <p>We average the per-token losses using these weights. The true first error carries no additional multiplier. At inference the drafter sees only its own predictions and previously available context.</p>
+    <p>The target can now verify a bounded set of prefixes in one pass. The remaining question is whether the extra tokens we accept outweigh the time spent drafting and verifying them.</p>
   </div>
 </section>
 <section class="wrap" id="results">
@@ -223,6 +239,7 @@
   <h2>Further reading</h2>
   <ol class="refs">
     <li id="ref-sampling"><a href="https://arxiv.org/abs/2211.17192">Fast Inference from Transformers via Speculative Decoding</a></li>
+    <li id="ref-lrd"><a href="https://arxiv.org/abs/2510.11052">Latent Refinement Decoding: Enhancing Diffusion-Based Language Models by Refining Belief States</a></li>
     <li id="ref-dspark"><a href="https://arxiv.org/abs/2607.05147">DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation</a></li>
     <li id="ref-loop"><a href="https://arxiv.org/abs/2610.06011">D-Loop: Looped Diffusion Drafting for Speculative Decoding</a></li>
     <li><a href="https://arxiv.org/abs/2604.12989">Accelerating Speculative Decoding with Block Diffusion Draft Trees</a></li>

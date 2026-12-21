@@ -33,9 +33,10 @@ function selectMasks(p) {
   const pair=choices.filter(c=>c.utility>=max-1e-12).sort((a,b)=>b.score-a.score)[0];
   return {s,w,locked,added:pair.added,standard:order.slice(0,4)};
 }
+R2.example.blockProbabilities=R2.example.probability.map(p=>p/100).concat([.96,.87,.62,.95,.79,.90,.85,.65]);
 (() => {
   const {$,t,buttons,key}=R2;
-  const initial=R2.example.probability.map(p=>p/100).concat([.96,.87,.62,.95,.79,.90,.85,.65]);
+  const initial=R2.example.blockProbabilities;
   const p=initial.slice(),slider=$('cut-p');
   let current=3,ours=true;
   $('cut-key').innerHTML=key('blue',t('First-error score','首错分数'))+key('purple',t('Cut weight','切点权重'));
